@@ -10,11 +10,58 @@
  * hace falta meter un deflate en el navegador y Excel lo abre igual.
  */
 
+/**
+ * Una celda. Lo normal es escribir el valor pelado; con estilo se escribe
+ * `{ v, s }`, donde `s` es uno de los nombres de ESTILOS.
+ */
+export type Celda = string | number | null | { v: string | number | null; s?: EstiloXlsx }
+
 export interface HojaXlsx {
   /** el nombre de la pestaña; Excel no admite : \ / ? * [ ] ni más de 31 letras */
   nombre: string
   /** las celdas, por filas. `null` deja la celda vacía */
-  filas: (string | number | null)[][]
+  filas: Celda[][]
+  /** ancho de cada columna, en caracteres; sin esto Excel las deja todas iguales */
+  anchos?: number[]
+  /** celdas unidas, como 'A1:E1' */
+  merges?: string[]
+  /** alto de una fila, en puntos, por número de fila (1 es la primera) */
+  altos?: Record<number, number>
+}
+
+/**
+ * Los estilos que usa la cotización. Son pocos a propósito: cada uno es una
+ * entrada fija del styles.xml y acá se nombran para no andar con números.
+ */
+export type EstiloXlsx =
+  | 'normal' | 'gris' | 'grisDer' | 'negrita' | 'negritaDer'
+  | 'titulo' | 'banda' | 'etiqueta' | 'dato'
+  | 'cabecera' | 'cabeceraDer'
+  | 'area' | 'areaPlata'
+  | 'sku' | 'plata' | 'plataGris' | 'plataFuerte'
+  | 'entero' | 'm2'
+  | 'totalEtiqueta' | 'totalPlata'
+  | 'cond'
+
+/** el orden manda: el índice de cada nombre es su xf en el styles.xml */
+const ESTILOS: EstiloXlsx[] = [
+  'normal', 'gris', 'grisDer', 'negrita', 'negritaDer',
+  'titulo', 'banda', 'etiqueta', 'dato',
+  'cabecera', 'cabeceraDer',
+  'area', 'areaPlata',
+  'sku', 'plata', 'plataGris', 'plataFuerte',
+  'entero', 'm2',
+  'totalEtiqueta', 'totalPlata',
+  'cond',
+]
+
+const indiceDeEstilo = (e: EstiloXlsx | undefined) => (e ? Math.max(0, ESTILOS.indexOf(e)) : 0)
+
+function valorDe(c: Celda): string | number | null {
+  return c !== null && typeof c === 'object' ? c.v : c
+}
+function estiloDe(c: Celda): EstiloXlsx | undefined {
+  return c !== null && typeof c === 'object' ? c.s : undefined
 }
 
 const codificar = (s: string) => new TextEncoder().encode(s)
@@ -45,21 +92,114 @@ function hojaXml(hoja: HojaXlsx): string {
   const filas = hoja.filas
     .map((celdas, f) => {
       const cs = celdas
-        .map((v, c) => {
-          if (v === null || v === undefined || v === '') return ''
+        .map((celda, c) => {
+          const v = valorDe(celda)
+          const s = indiceDeEstilo(estiloDe(celda))
+          // una celda vacía con estilo igual se escribe: es la que pinta el
+          // resto de la banda de color
+          if (v === null || v === undefined || v === '') {
+            return s ? `<c r="${columna(c)}${f + 1}" s="${s}"/>` : ''
+          }
           const ref = `${columna(c)}${f + 1}`
-          if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`
+          const est = s ? ` s="${s}"` : ''
+          if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${est}><v>${v}</v></c>`
           // inline: así no hace falta la tabla de textos compartidos
-          return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapar(String(v))}</t></is></c>`
+          return `<c r="${ref}"${est} t="inlineStr"><is><t xml:space="preserve">${escapar(String(v))}</t></is></c>`
         })
         .join('')
-      return cs ? `<row r="${f + 1}">${cs}</row>` : ''
+      const alto = hoja.altos?.[f + 1]
+      const atr = alto ? ` ht="${alto}" customHeight="1"` : ''
+      return cs ? `<row r="${f + 1}"${atr}>${cs}</row>` : ''
     })
     .join('')
+  const cols = hoja.anchos?.length
+    ? '<cols>' +
+      hoja.anchos
+        .map((a, i) => `<col min="${i + 1}" max="${i + 1}" width="${a}" customWidth="1"/>`)
+        .join('') +
+      '</cols>'
+    : ''
+  const merges = hoja.merges?.length
+    ? `<mergeCells count="${hoja.merges.length}">` +
+      hoja.merges.map((m) => `<mergeCell ref="${escapar(m)}"/>`).join('') +
+      '</mergeCells>'
+    : ''
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    `<sheetData>${filas}</sheetData></worksheet>`
+    cols +
+    `<sheetData>${filas}</sheetData>${merges}</worksheet>`
+  )
+}
+
+/**
+ * El styles.xml, que es lo que hace que el Excel se lea como el PDF: la banda
+ * azul de la marca, la amarilla de la línea y el modelo, y la plata con su
+ * signo.
+ *
+ * El formato de la plata entra por fuera porque cambia con la moneda: no es lo
+ * mismo un colón sin decimales que un dólar con dos.
+ */
+function estilosXml(formatoPlata: string): string {
+  const fuentes = [
+    '<font><sz val="10"/><color rgb="FF191919"/><name val="Calibri"/></font>',
+    '<font><sz val="8"/><color rgb="FF828282"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FF191919"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FF191919"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="8"/><color rgb="FF828282"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="8"/><color rgb="FF1A2A4A"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+  ]
+  const rellenos = [
+    '<fill><patternFill patternType="none"/></fill>',
+    '<fill><patternFill patternType="gray125"/></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF1A2A4A"/><bgColor indexed="64"/></patternFill></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF7C846"/><bgColor indexed="64"/></patternFill></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFECEFF4"/><bgColor indexed="64"/></patternFill></fill>',
+  ]
+  // N (fuente, relleno, alineación, formato) de cada estilo, en el orden de ESTILOS
+  const xf = (f: number, r: number, al = '', fmt = 0) =>
+    `<xf numFmtId="${fmt}" fontId="${f}" fillId="${r}" borderId="0" applyFont="1"${r ? ' applyFill="1"' : ''}` +
+    `${fmt ? ' applyNumberFormat="1"' : ''}${al ? ` applyAlignment="1"><alignment ${al}/></xf>` : '/>'}`
+  const D = 'horizontal="right"'
+  const xfs = [
+    xf(0, 0),                              // normal
+    xf(1, 0),                              // gris
+    xf(1, 0, D),                           // grisDer
+    xf(2, 0),                              // negrita
+    xf(2, 0, D),                           // negritaDer
+    xf(3, 2, 'vertical="center"'),         // titulo
+    xf(4, 3, 'vertical="center"'),         // banda
+    xf(5, 0),                              // etiqueta
+    xf(2, 0),                              // dato
+    xf(6, 2),                              // cabecera
+    xf(6, 2, D),                           // cabeceraDer
+    xf(7, 4),                              // area
+    xf(7, 4, D, 164),                      // areaPlata
+    xf(1, 0),                              // sku
+    xf(0, 0, D, 164),                      // plata
+    xf(1, 0, D, 164),                      // plataGris
+    xf(2, 0, D, 164),                      // plataFuerte
+    xf(0, 0, D, 1),                        // entero
+    xf(0, 0, D, 165),                      // m2
+    xf(8, 2),                              // totalEtiqueta
+    xf(8, 2, D, 164),                      // totalPlata
+    xf(1, 0, 'wrapText="1" vertical="top"'), // cond
+  ]
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    `<numFmts count="2"><numFmt numFmtId="164" formatCode="${escapar(formatoPlata)}"/>` +
+    '<numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>' +
+    `<fonts count="${fuentes.length}">${fuentes.join('')}</fonts>` +
+    `<fills count="${rellenos.length}">${rellenos.join('')}</fills>` +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>` +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>'
   )
 }
 
@@ -151,7 +291,10 @@ function armarZip(entradas: Entrada[]): Uint8Array {
 }
 
 /** arma el .xlsx con esas hojas, en ese orden */
-export function libroXlsx(hojas: HojaXlsx[]): Uint8Array {
+export function libroXlsx(
+  hojas: HojaXlsx[],
+  opciones: { formatoPlata?: string } = {},
+): Uint8Array {
   const nombres = hojas.map((h) => nombreDeHoja(h.nombre))
 
   const tipos =
@@ -160,6 +303,7 @@ export function libroXlsx(hojas: HojaXlsx[]): Uint8Array {
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
     hojas
       .map(
         (_h, i) =>
@@ -192,6 +336,7 @@ export function libroXlsx(hojas: HojaXlsx[]): Uint8Array {
           `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
       )
       .join('') +
+    `<Relationship Id="rId${hojas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
     '</Relationships>'
 
   return armarZip([
@@ -199,6 +344,7 @@ export function libroXlsx(hojas: HojaXlsx[]): Uint8Array {
     { nombre: '_rels/.rels', datos: codificar(rels) },
     { nombre: 'xl/workbook.xml', datos: codificar(libro) },
     { nombre: 'xl/_rels/workbook.xml.rels', datos: codificar(relsLibro) },
+    { nombre: 'xl/styles.xml', datos: codificar(estilosXml(opciones.formatoPlata ?? '"$"#,##0.00')) },
     ...hojas.map((h, i) => ({
       nombre: `xl/worksheets/sheet${i + 1}.xml`,
       datos: codificar(hojaXml(h)),

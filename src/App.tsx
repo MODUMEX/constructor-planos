@@ -6,6 +6,7 @@ import { generarCSV, nombreArchivoCSV } from './exportar/csv'
 import { generarSyclick, nombreArchivoSyclick } from './exportar/syclick'
 import { medidasQueNoExisten } from './exportar/piezas'
 import { generarPDF, nombreArchivoPDF } from './exportar/pdf'
+import { generarCotizacionXlsx, nombreArchivoCotizacionXlsx } from './exportar/cotizacionXlsx'
 import {
   descuentosDelDistribuidor, generarCotizacionPDF, m2Texto, nombreArchivoCotizacion, resumenDePiezas, totalesDe,
 } from './exportar/cotizacion'
@@ -1975,19 +1976,42 @@ export default function App() {
    *   · cliente      → sin el de la ficha. Es lo que él vende, y el descuento
    *     con el que compra no tiene por qué verlo su cliente.
    */
+  /** los mismos datos para las dos salidas: el PDF y el Excel no se separan */
+  function datosDeCotizacion(para: 'distribuidor' | 'cliente') {
+    return {
+      renglones,
+      porArea: bloquesCotizacion,
+      moneda,
+      descuentos,
+      para,
+      ivaPct: ivaPorcentaje,
+      vendedor: usuario?.nombre ?? '',
+      // el logo sale de la ficha del distribuidor del proyecto
+      logoDistribuidor: distribuidores.find((x) => x.nombre === proyectoConAutor.distribuidor)?.logo ?? null,
+    }
+  }
+
+  /**
+   * La misma cotización, en Excel. Mismo formato que el PDF y los mismos
+   * números —salen de las mismas funciones—, pero la plata va como número y se
+   * puede seguir trabajando sobre ella.
+   */
+  async function bajarCotizacionExcel(para: 'distribuidor' | 'cliente') {
+    try {
+      const bytes = generarCotizacionXlsx(proyectoConAutor, datosDeCotizacion(para))
+      const ruta = await guardarArchivo(
+        nombreArchivoCotizacionXlsx(proyecto, undefined, para), bytes, TIPO_XLSX, FILTRO_XLSX,
+      )
+      setGuardado(ruta ? `Excel de la cotización del ${para} guardado en ${ruta}` : null)
+    } catch (e) {
+      setGuardado(null)
+      setBloqueo(`No se pudo guardar el Excel de la cotización: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
   async function bajarCotizacion(para: 'distribuidor' | 'cliente') {
     try {
-      const doc = generarCotizacionPDF(proyectoConAutor, {
-        renglones,
-        porArea: bloquesCotizacion,
-        moneda,
-        descuentos,
-        para,
-        ivaPct: ivaPorcentaje,
-        vendedor: usuario?.nombre ?? '',
-        // el logo sale de la ficha del distribuidor del proyecto
-        logoDistribuidor: distribuidores.find((x) => x.nombre === proyectoConAutor.distribuidor)?.logo ?? null,
-      })
+      const doc = generarCotizacionPDF(proyectoConAutor, datosDeCotizacion(para))
       const bytes = new Uint8Array(doc.output('arraybuffer'))
       if (bytes.length < 1000) throw new Error(`el PDF salió vacío (${bytes.length} bytes)`)
       const ruta = await guardarArchivo(
@@ -3824,8 +3848,14 @@ export default function App() {
                     <button className="btn" onClick={() => void bajarCotizacion('distribuidor')}>
                       Cotización distribuidor
                     </button>
+                    <button className="btn" onClick={() => void bajarCotizacionExcel('distribuidor')}>
+                      … en Excel
+                    </button>
                     <button className="btn" onClick={() => void bajarCotizacion('cliente')}>
                       Cotización cliente
+                    </button>
+                    <button className="btn" onClick={() => void bajarCotizacionExcel('cliente')}>
+                      … en Excel
                     </button>
                     <button className="btn" onClick={bajarPDF}>Plano en PDF</button>
                     <button className="btn" onClick={bajarCSV}>CSV para el CIP</button>
