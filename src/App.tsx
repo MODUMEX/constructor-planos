@@ -6,6 +6,7 @@ import { generarCSV, nombreArchivoCSV } from './exportar/csv'
 import { generarSyclick, nombreArchivoSyclick } from './exportar/syclick'
 import { medidasQueNoExisten } from './exportar/piezas'
 import { generarPDF, nombreArchivoPDF } from './exportar/pdf'
+import { renderDePortada } from './exportar/renderPortada'
 import { generarCotizacionXlsx, nombreArchivoCotizacionXlsx } from './exportar/cotizacionXlsx'
 import {
   descuentosDelDistribuidor, generarCotizacionPDF, m2Texto, nombreArchivoCotizacion, resumenDePiezas, totalesDe,
@@ -1875,7 +1876,10 @@ export default function App() {
    */
   async function bajarPDF() {
     try {
-      const doc = generarPDF(proyectoConAutor)
+      // la foto del modelo para la portada; si no hay render de ese color el
+      // plano sale igual, sin foto
+      const render = await renderDePortada(proyectoConAutor)
+      const doc = generarPDF(proyectoConAutor, undefined, render)
       const bytes = new Uint8Array(doc.output('arraybuffer'))
       if (bytes.length < 1000) throw new Error(`el PDF salió vacío (${bytes.length} bytes)`)
       const ruta = await guardarArchivo(nombreArchivoPDF(proyecto), bytes, 'application/pdf', FILTRO_PDF)

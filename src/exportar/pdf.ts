@@ -16,6 +16,7 @@ import type { CuartoPmr } from '../geometria'
 import { agrupar, modeloParaCsv, nombreLinea, nombreSistema, piezasDeArea } from './piezas'
 import { ALTO_ORINAL_CM, ALTO_REGADERA_CM, ALTO_WC_CM, ORINAL, REGADERA, WC } from '../assets/sanitarios'
 import { marcaDeAgua, ponerLogo, portada } from './portada'
+import type { RenderPortada } from './renderPortada'
 import { descargasDe, escalaDeTramo, hayCentros } from '../descargas'
 
 /**
@@ -1391,7 +1392,11 @@ function cajetinPortada(doc: jsPDF, proyecto: Proyecto, fecha: string) {
   ponerLogo(doc, x + 3, y + CAJETIN_H / 2 - 2.3, 25)
 }
 
-export function generarPDF(proyecto: Proyecto, fecha = new Date().toLocaleDateString('es-CR')): jsPDF {
+export function generarPDF(
+  proyecto: Proyecto,
+  fecha = new Date().toLocaleDateString('es-CR'),
+  render?: RenderPortada | null,
+): jsPDF {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
   const areas = proyecto.areas.filter((a) => a.tramos.length > 0)
   const lista = areas.length ? areas : proyecto.areas
@@ -1400,7 +1405,7 @@ export function generarPDF(proyecto: Proyecto, fecha = new Date().toLocaleDateSt
   // modelo y el color son del proyecto, no cambian de un área a otra.
   // la portada va limpia: es la hoja que se firma, y la marca de agua le
   // ensuciaba la descripción. El logo grande ya está arriba a la izquierda.
-  portada(doc, proyecto, lista[0], HOJA, M, fecha, CAJETIN_H)
+  portada(doc, proyecto, lista[0], HOJA, M, fecha, CAJETIN_H, render)
   cajetinPortada(doc, proyecto, fecha)
 
   lista.forEach((area, idx) => {

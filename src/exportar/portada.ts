@@ -3,6 +3,7 @@ import type { Area, Proyecto } from '../types'
 import { alturasDeConfig, llevaKap, nombreModelo } from '../catalog'
 import { nombreLinea as nombreDeLinea } from './piezas'
 import { LOGO_MODUMEX, LOGO_RELACION } from '../assets/logo'
+import type { RenderPortada } from './renderPortada'
 
 /**
  * Portada del juego de planos, la misma que hace el Constructor viejo: el logo,
@@ -126,6 +127,65 @@ function nombreHerrajeLargo(h: string): string {
   return 'acero inoxidable'
 }
 
+/**
+ * Pinta la foto del modelo en el hueco libre de la portada.
+ *
+ * El ancho manda: el hueco va desde donde termina el renglón más largo de la
+ * descripción hasta la raya de la columna de datos. Si de ese lado no queda
+ * sitio —una descripción larga— la foto no se pone, antes que montársela
+ * encima al texto.
+ */
+function ponerRender(
+  doc: jsPDF,
+  render: RenderPortada,
+  l: {
+    M: number
+    colX: number
+    bandaY: number
+    lineas: string[]
+    hoja: { w: number; h: number }
+    cajetinAlto: number
+  },
+) {
+  const izq = l.M + 8
+  const derecha = l.colX - 10
+  const abajo = l.hoja.h - l.M - l.cajetinAlto - 6
+  const pieDeTexto = l.bandaY + 34 + (l.lineas.length - 1) * 6.2
+  const notaAlto = render.nota ? 6 : 0
+
+  // El hueco de abajo, que es el grande. Si la descripción creciera tanto que
+  // se lo come, la foto se corre al costado del texto antes que perderse.
+  let caja = { x: izq, y: pieDeTexto + 9, w: derecha - izq, h: abajo - (pieDeTexto + 9) - notaAlto }
+  if (caja.h < 20) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.6)
+    const anchoTexto = Math.max(...l.lineas.map((s) => doc.getTextWidth(s)))
+    const x0 = izq + anchoTexto + 7
+    const arriba = l.bandaY + 20
+    caja = { x: x0, y: arriba, w: derecha - x0, h: abajo - arriba - notaAlto }
+  }
+  if (caja.w < 30 || caja.h < 18) return
+
+  try {
+    const p = doc.getImageProperties(render.datos)
+    const relacion = p.width / p.height
+    let w = caja.w
+    let h = w / relacion
+    if (h > caja.h) {
+      h = caja.h
+      w = h * relacion
+    }
+    if (w < 30 || h < 18) return
+    doc.addImage(render.datos, 'WEBP', caja.x, caja.y, w, h, undefined, 'FAST')
+    doc.setDrawColor(205)
+    doc.setLineWidth(0.3)
+    doc.rect(caja.x, caja.y, w, h)
+    if (render.nota) texto(doc, 'Imagen de referencia', caja.x, caja.y + h + 4.4, { size: 6.2, color: GRIS })
+  } catch {
+    // si la foto no se pudiera decodificar, el plano sale sin ella
+  }
+}
+
 export function portada(
   doc: jsPDF,
   proyecto: Proyecto,
@@ -134,6 +194,7 @@ export function portada(
   margen: number,
   fecha: string,
   cajetinAlto: number,
+  render?: RenderPortada | null,
 ) {
   const M = margen
   const c = area.config
@@ -150,13 +211,12 @@ export function portada(
 
   // ---------- lado izquierdo ----------
   const altoLogo = ponerLogo(doc, M + 8, M + 6, 74)
-  texto(doc, 'Mamparas Sanitarias Finas', M + 8, M + altoLogo + 22, { size: 8, color: GRIS })
 
-  texto(doc, 'PLANO DE FABRICACIÓN', M + 8, M + altoLogo + 48, { size: 21, bold: true, color: MARCA })
-  texto(doc, (proyecto.obra || 'Sin obra').toUpperCase(), M + 8, M + altoLogo + 60, { size: 12, bold: true })
+  texto(doc, 'PLANO DE FABRICACIÓN', M + 8, M + altoLogo + 22, { size: 21, bold: true, color: MARCA })
+  texto(doc, (proyecto.obra || 'Sin obra').toUpperCase(), M + 8, M + altoLogo + 34, { size: 12, bold: true })
 
   // banda amarilla con el modelo
-  const bandaY = M + altoLogo + 68
+  const bandaY = M + altoLogo + 42
   doc.setFillColor(...AMARILLO)
   doc.rect(M + 8, bandaY, colX - 6 - (M + 8) - 8, 13, 'F')
   texto(
@@ -168,9 +228,16 @@ export function portada(
   )
 
   texto(doc, 'DESCRIPCIÓN DEL MODELO A INSTALAR:', M + 8, bandaY + 26, { size: 8.6 })
-  descripcion(area).forEach((linea, i) => {
+  const lineas = descripcion(area)
+  lineas.forEach((linea, i) => {
     texto(doc, linea, M + 8, bandaY + 34 + i * 6.2, { size: 8.6 })
   })
+
+  // ---------- la foto del modelo ----------
+  // Va en el hueco que queda a la derecha de la descripción, hasta la línea de
+  // la columna de datos: es el único sitio libre de la portada, y así no se
+  // mueve de lugar nada de lo que ya se venía firmando.
+  if (render) ponerRender(doc, render, { M, colX, bandaY, lineas, hoja, cajetinAlto })
 
   // ---------- columna de datos ----------
   const filas: [string, string][] = [
