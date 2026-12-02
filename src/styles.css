@@ -332,6 +332,57 @@ button.chip:hover { border-color: var(--accent-line); color: var(--text); }
 .tipo .pie small { color: var(--text-3); font-size: 12px; line-height: 1.4; }
 .tipo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* De qué lado queda la pared de fondo. Voltea TODAS las tarjetas, así que va
+   arriba de ellas y como dos botones con su dibujo: de casilla al final de la
+   página no se veía. */
+.volteo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.volteo-txt { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 240px; }
+.volteo-txt b { font-size: 13.5px; }
+.volteo-txt small { color: var(--text-3); font-size: 12px; line-height: 1.45; }
+.volteo-op { display: flex; gap: 8px; flex: 0 0 auto; }
+.volteo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px 7px 9px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color .13s, background .13s, color .13s;
+}
+.volteo-btn:hover { border-color: var(--text-3); color: var(--text); }
+.volteo-btn svg {
+  width: 40px;
+  height: 24px;
+  display: block;
+  padding: 2px;
+  background: var(--paper);
+  border-radius: 3px;
+}
+.volteo-btn .pared { fill: var(--ink); }
+.volteo-btn .cab { fill: none; stroke: var(--cota); stroke-width: 1.4; }
+.volteo-btn.sel {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.volteo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* ---------- campos ---------- */
 .campos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); max-width: 760px; }
 .campo { display: flex; flex-direction: column; gap: 6px; }

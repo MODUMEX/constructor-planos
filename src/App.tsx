@@ -3072,6 +3072,41 @@ export default function App() {
                     Elegí el arreglo y mirá cómo queda antes de tomar medidas. Las de esquina, nicho y U son las que
                     el Constructor viejo no podía armar.
                   </p>
+                  {/* De qué lado queda la pared de fondo manda sobre TODAS las
+                      tarjetas, así que va ARRIBA de la cuadrícula y no al final:
+                      puesto abajo casi no se veía, y es lo primero que hay que
+                      decidir, porque los dibujos de las tarjetas se voltean con él. */}
+                  <div className="volteo">
+                    <div className="volteo-txt">
+                      <b>¿De qué lado está la pared de fondo?</b>
+                      <small>
+                        Cambia solo cómo se dibuja, en la pantalla y en el PDF: no mueve ninguna
+                        medida ni ninguna pieza. Para correr las cabinas de punta a punta está{' '}
+                        <b>⇄ Invertir</b>, en el plano.
+                      </small>
+                    </div>
+                    <div className="volteo-op" role="group" aria-label="De qué lado está la pared de fondo">
+                      {[false, true].map((abajo) => (
+                        <button
+                          key={abajo ? 'abajo' : 'arriba'}
+                          type="button"
+                          className={`volteo-btn${(config.muroAbajo === true) === abajo ? ' sel' : ''}`}
+                          aria-pressed={(config.muroAbajo === true) === abajo}
+                          onClick={() => setConfig({ muroAbajo: abajo })}
+                        >
+                          <svg viewBox="0 0 40 24" aria-hidden="true">
+                            <g transform={abajo ? 'translate(0 24) scale(1 -1)' : undefined}>
+                              <rect className="pared" x="2" y="2" width="36" height="3" rx="1.5" />
+                              <rect className="cab" x="4.5" y="8" width="9" height="12" rx="1" />
+                              <rect className="cab" x="15.5" y="8" width="9" height="12" rx="1" />
+                              <rect className="cab" x="26.5" y="8" width="9" height="12" rx="1" />
+                            </g>
+                          </svg>
+                          {abajo ? 'Pared abajo' : 'Pared arriba'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="tipos">
                     {TIPOLOGIAS.map((t) => (
                       <button
@@ -3093,26 +3128,6 @@ export default function App() {
                         </span>
                       </button>
                     ))}
-                  </div>
-                  {/* Voltear vale para TODAS las tipologías, así que va una sola vez
-                      debajo de las tarjetas y no una por tarjeta. */}
-                  <div className="campos" style={{ marginTop: 14 }}>
-                    <div className="campo">
-                      <label className="toggle">
-                        <input
-                          type="checkbox"
-                          checked={config.muroAbajo === true}
-                          onChange={(e) => setConfig({ muroAbajo: e.target.checked })}
-                        />
-                        Voltear: la pared abajo
-                      </label>
-                      <span className="ayuda">
-                        El mismo arreglo dibujado al revés, con la pared de fondo abajo y las cabinas
-                        mirando hacia arriba. Es solo cómo se ve —en la pantalla y en el PDF—: no
-                        cambia ninguna medida ni ninguna pieza. Para mover las cabinas de punta a
-                        punta está <b>⇄ Invertir</b>, en el plano.
-                      </span>
-                    </div>
                   </div>
                 </>
               )}
