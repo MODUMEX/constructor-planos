@@ -47,8 +47,44 @@ for (const [ancho, puerta, esperada] of [[150, 100, 30], [150, 90, 40], [180, 10
 }
 
 console.log('')
-console.log('— la lateral puesta a mano también se junta con el relleno')
+console.log('— la lateral puesta a mano MANDA: sale la medida que se eligió')
 {
+  // El caso que trajo Dayanna (7-dic-2026): cabina de 152 con puerta de 100 y
+  // cierre de 12. Elegía una lateral de 30 y el plano le seguía mostrando la
+  // de 40, porque el relleno se le sumaba entero a la lateral: con la puerta
+  // y el cierre fijos, el rincón daba SIEMPRE la misma pieza, eligiera lo que
+  // eligiera. Ahora la medida elegida se respeta y el sobrante es la pieza
+  // del frente.
+  for (const pedida of [30, 24, 19, 15, 12, 10]) {
+    const c = cab(152, 100)
+    const config = cfg({ anchoAccesibleCm: 152, pilastraLateralMrCm: pedida, pilastraCierreMrCm: 12 })
+    const f = frenteAccesible(c, config)
+    ok(f.pilastra === pedida, `pedida ${pedida} → lateral ${f.pilastra}`)
+    ok(f.frente === 152 - 100 - pedida - 12, `  y el sobrante es la pieza del frente: ${f.frente}`)
+    ok(f.pilastra + f.puerta + f.cierre + f.frente === 152, '  sin mover la puerta ni el ancho de la cabina')
+  }
+}
+
+console.log('')
+console.log('— dos piezas canto con canto piden costilla, se junten o no')
+{
+  const c = cab(152, 100)
+  const config = cfg({ anchoAccesibleCm: 152, pilastraLateralMrCm: 30, pilastraCierreMrCm: 12 })
+  const t = tramo(c)
+  ok(rinconEnSandwich(t, config, 0), 'con la lateral a mano el rincón va en sándwich')
+  const sop = soportesDe(t, config)
+  ok(sop[0]?.tipo === 'costilla' && sop[0]?.anchoCm === COSTILLA_MINIMA_CM,
+    `  y sale la costilla de ${sop[0]?.anchoCm} cm`)
+  const aviso = cuartoPmr(t, config)?.aviso
+  ok(aviso != null && aviso.includes('DOS piezas') && aviso.includes('costilla'),
+    '  y la pantalla lo dice, en vez de cambiar la medida por detrás')
+}
+
+console.log('')
+console.log('— pero una lateral que no deja frente fabricable no se respeta')
+{
+  // 24 + 100 + 24 sobre 150 deja 2 cm, que no es pieza: se vuelve a las que
+  // sí cierran, igual que antes
   const c = cab(150, 100)
   const config = cfg({ pilastraLateralMrCm: 24 })
   const f = frenteAccesible(c, config)
@@ -86,7 +122,8 @@ console.log('— la banda donde quedarían dos pilastras pegadas: se avisa y se 
     const aviso = cuartoPmr(tramo(c), conf)?.aviso
     ok(!f.juntada && f.frente <= tope && f.pilastra + f.frente > tope,
       `${ancho} → PL ${f.pilastra} + PL ${f.frente}: las dos juntas pasan de ${tope}`)
-    ok(aviso != null && aviso.includes('costilla de 19'), '  y la pantalla avisa, con las dos salidas y el sándwich con costilla')
+    ok(aviso != null && aviso.includes('una contra otra') && aviso.includes('costilla de 19'),
+      '  y la pantalla avisa con ESE aviso, el de las dos salidas y el sándwich con costilla')
   }
   // justo afuera de la banda no tiene que avisar de esto
   for (const ancho of [228, 250]) {

@@ -728,13 +728,14 @@ export function lateralesDelFrente(anchoCm: number, puertaCm: number): number {
 export function frenteAccesible(
   cabina: Cabina,
   config: Config,
-): { pilastra: number; frente: number; puerta: number; cierre: number; juntada: boolean } {
+): { pilastra: number; frente: number; puerta: number; cierre: number; juntada: boolean; aMano: boolean } {
   const puerta = Math.max(0, cabina.puerta.anchoCm || config.puertaAccesibleCm || 100)
   // La medida que salga de la modulación, salvo que el vendedor la haya
   // cambiado a mano sobre el plano.
   const automatica = lateralesDelFrente(cabina.anchoCm, puerta)
   const pedida = config.pilastraLateralMrCm
-  let pilastra = pedida != null && pedida > 0 ? pedida : automatica
+  const aMano = pedida != null && pedida > 0
+  let pilastra = aMano ? pedida : automatica
   // Una puerta NUNCA cierra contra un panel: cierra contra una pilastra. Así
   // que del lado del panel divisor va otra lateral, la de cierre, y la puerta
   // queda entre las dos. Sin ella, la hoja topaba contra el canto del panel.
@@ -750,9 +751,11 @@ export function frenteAccesible(
   // una de 2 cm, que se iba así al plano, al despiece y a la cotización. Se
   // vuelve a las que sí cierran y la pantalla avisa del cambio.
   const minima = Math.min(...ANCHOS_PILASTRA)
+  let forzada = aMano
   if (sobra(pilastra, cierre) < minima && sobra(automatica, automatica) >= minima) {
     pilastra = automatica
     cierre = automatica
+    forzada = false
   }
 
   // DOS PILASTRAS PEGADAS NO EXISTEN. Lo que sobra del frente es relleno, no
@@ -770,14 +773,21 @@ export function frenteAccesible(
   let juntada = false
   const delModelo = anchosPilastra(config.modelo)
   const topePilastra = Math.max(...delModelo)
-  if (frente > 0 && familiaDelFrente(frente, config.modelo) === 'PL'
+  // La lateral ELEGIDA A MANO no se junta con el relleno. Juntarlas la
+  // cambiaba —se pedía una de 30 y salía una de 40, porque el relleno se le
+  // sumaba entero— y desde el plano no había forma de pedir la de 30: con
+  // puerta y cierre fijos, el rincón daba siempre la misma pieza, eligiera lo
+  // que eligiera. Elegida a mano, el rincón queda en DOS piezas canto con
+  // canto, que es lo que amarra la costilla del sándwich (ver
+  // `rinconEnSandwich`).
+  if (!forzada && frente > 0 && familiaDelFrente(frente, config.modelo) === 'PL'
       && pilastra + frente <= topePilastra) {
     const suma = Math.round((pilastra + frente) * 10) / 10
     pilastra = Math.max(...delModelo.filter((a) => a <= suma))
     frente = 0
     juntada = true
   }
-  return { pilastra, puerta, cierre, frente, juntada }
+  return { pilastra, puerta, cierre, frente, juntada, aMano: forzada }
 }
 
 /**
@@ -934,8 +944,10 @@ export function rinconEnSandwich(tramo: Tramo, config: Config, k: number): boole
   if (k !== (i === 0 ? 0 : n)) return false
   const f = frenteAccesible(tramo.cabinas[i], config)
   if (f.juntada || f.frente <= 0) return false
-  const tope = Math.max(...anchosPilastra(config.modelo))
-  return f.frente <= tope && f.pilastra + f.frente > tope
+  // Dos piezas canto con canto, venga de donde venga: porque juntas se pasan
+  // de la pilastra más ancha del modelo, o porque la lateral se eligió a mano
+  // y no se junta. Pasado ese tope el relleno ya es un PANEL y no pide nada.
+  return familiaDelFrente(f.frente, config.modelo) === 'PL'
 }
 
 /**

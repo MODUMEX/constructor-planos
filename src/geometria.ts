@@ -334,7 +334,7 @@ export function cuartoPmr(tramo: Tramo, config: Config): CuartoPmr | null {
       divisor: [{ tipo: 'panel', desdeCm: 0, hastaCm: profA }],
       pilastraCm: f.pilastra,
       panelCm: profA,
-      aviso: avisoDelFrente(f.frente, cab.anchoCm, f.puerta, f.pilastra, config.modelo, f.juntada, alturasDeConfig(config).panel),
+      aviso: avisoDelFrente(f.frente, cab.anchoCm, f.puerta, f.pilastra, config.modelo, f.juntada, alturasDeConfig(config).panel, f.aMano),
     }
   }
 
@@ -383,7 +383,7 @@ export function cuartoPmr(tramo: Tramo, config: Config): CuartoPmr | null {
  */
 function avisoDelFrente(
   frente: number, ancho: number, puerta: number, pilastra: number, modelo?: string, juntada?: boolean,
-  altoPanelCm?: number,
+  altoPanelCm?: number, aMano?: boolean,
 ): string | null {
   // frente 0 con la pieza juntada no es un problema: el rincón se cortó de una
   // sola pieza y el frente cierra igual
@@ -407,6 +407,18 @@ function avisoDelFrente(
   // sale por abajo, juntándolas, o por arriba: pasado el tope el relleno ya
   // es un PANEL, y un panel sí apoya contra la lateral.
   const tope = Math.max(...anchosPilastra(modelo ?? ''))
+
+  // La lateral elegida a mano manda, así que el rincón queda en dos piezas a
+  // propósito: es lo que impidió juntarlas. No es un error, así que se dice lo
+  // que va a salir y cómo volver atrás, en vez de cambiar la medida por
+  // detrás. Solo cuando juntas SÍ cabrían: si se pasan del tope, el que manda
+  // es el aviso de abajo, porque ahí no hay vuelta atrás que valga.
+  if (aMano && frente <= tope && pilastra + frente <= tope) {
+    return `La lateral de ${pilastra} cm la elegiste vos, así que el rincón de la cabina accesible`
+      + ` sale en DOS piezas: ${pilastra} + ${frente}, con una costilla de ${COSTILLA_MINIMA_CM} cm por`
+      + ` detrás de la junta. Para que salga de una sola, poné «que la elija la modulación».`
+  }
+
   if (frente <= tope && pilastra + frente > tope) {
     const hasta = Math.round((ancho - frente + tope - pilastra) * 10) / 10
     const desde = Math.round((ancho + tope - frente) * 10) / 10

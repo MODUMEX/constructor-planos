@@ -110,12 +110,15 @@ console.log('\n3b · la lateral y la de cierre pueden medir distinto')
   const t = crearTramos('MR_PANEL_U', 500, 4, c, 'CR')[0]
   const acc = t.cabinas[0]
   const f = frenteAccesible(acc, c)
-  // La lateral pedida se lleva el relleno: 24 + 70 son 94, que no es medida de
-  // catálogo, así que sale la de 90 y los 4 cm se cubren en obra.
-  revisar('la lateral se junta con el relleno', f.pilastra === 90, String(f.pilastra))
+  // La lateral pedida MANDA y no se junta con el relleno (7-dic-2026): antes
+  // 24 + 70 se sumaban y salía una de 90, o sea que la medida elegida no se
+  // veía nunca. Ahora el sobrante es la pieza del frente.
+  revisar('la lateral elegida sale como se pidió', f.pilastra === 24, String(f.pilastra))
+  revisar('y el relleno es la pieza del frente', f.frente === 70, String(f.frente))
   revisar('la de cierre toma la suya', f.cierre === 10, String(f.cierre))
-  revisar('y sale en medida de catálogo', ANCHOS_PILASTRA.includes(f.pilastra), String(f.pilastra))
-  revisar('sin pasarse del ancho', f.pilastra + f.frente + f.puerta + f.cierre <= acc.anchoCm,
+  revisar('las dos en medida de catálogo', ANCHOS_PILASTRA.includes(f.pilastra) && ANCHOS_PILASTRA.includes(f.frente),
+    `${f.pilastra} y ${f.frente}`)
+  revisar('y cierran el ancho exacto', f.pilastra + f.frente + f.puerta + f.cierre === acc.anchoCm,
     `${f.pilastra} + ${f.frente} + ${f.puerta} + ${f.cierre}`)
 
   // y si no se elige la de cierre, sale igual que la lateral
@@ -123,7 +126,7 @@ console.log('\n3b · la lateral y la de cierre pueden medir distinto')
   const t2 = crearTramos('MR_PANEL_U', 500, 4, soloLateral, 'CR')[0]
   const f2 = frenteAccesible(t2.cabinas[0], soloLateral)
   revisar('sin elegirla, la de cierre copia a la lateral', f2.cierre === 30, String(f2.cierre))
-  revisar('y la lateral se junta con el relleno', f2.pilastra === 70 && f2.juntada, String(f2.pilastra))
+  revisar('y la lateral sigue siendo la elegida', f2.pilastra === 30 && !f2.juntada, String(f2.pilastra))
 }
 
 console.log('\n3c · las dos pilastras las elige la modulación, no se preguntan')
