@@ -448,7 +448,10 @@ button.chip:hover { border-color: var(--accent-line); color: var(--text); }
   position: relative;
   overflow: auto;
   display: grid;
-  place-items: center;
+  /* `safe` para que un plano más alto que el hueco no se centre y deje el borde
+     de arriba fuera de alcance: se pega arriba y el resto se baja con scroll */
+  place-items: safe center;
+  padding: 10px;
   min-width: 0;
 }
 .herramientas {
@@ -778,6 +781,52 @@ tfoot td { border-top: 1px solid var(--line); font-weight: 600; }
 }
 .aviso-caja.ok { border-left-color: var(--ok); }
 .aviso-caja b { color: var(--text); }
+
+/* En el plano los avisos van plegados: una línea cada uno, y el detalle se abre
+   tocándolos. La zona tiene su propio scroll, así que por muchos avisos que
+   haya el dibujo nunca se achica. */
+.avisos-zona {
+  flex: 0 0 auto;
+  max-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 14px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+}
+.avisos-zona:empty { display: none; }
+.avisos-zona .aviso-caja {
+  display: block;
+  padding: 7px 11px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.avisos-zona .aviso-caja > span { display: block; margin-top: 4px; }
+.aviso-caja > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+}
+.aviso-caja > summary::-webkit-details-marker { display: none; }
+.aviso-caja > summary::before { content: '▸'; font-size: 10px; color: var(--warn); }
+.aviso-caja[open] > summary::before { content: '▾'; }
+.aviso-caja.ok > summary::before { color: var(--ok); }
+.aviso-caja > summary::after {
+  content: 'ver';
+  margin-left: auto;
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  flex: 0 0 auto;
+}
+.aviso-caja[open] > summary::after { content: 'ocultar'; }
+.aviso-caja > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 
 pre.payload {
   margin: 0;

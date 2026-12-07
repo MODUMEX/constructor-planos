@@ -2374,166 +2374,170 @@ export default function App() {
                 <div className="sep" style={{ flex: 1 }} />
               </div>
 
-              {bloqueo && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>El claro manda: ese cambio no se aplicó</b>
-                  <span>{bloqueo}</span>
-                </div>
-              )}
+              <div className="avisos-zona">
+                {bloqueo && (
+                  <details className="aviso-caja">
+                    <summary><b>El claro manda: ese cambio no se aplicó</b></summary>
+                    <span>{bloqueo}</span>
+                  </details>
+                )}
 
-              {tramosConProblema.length > 0 && (
-                <div className={`aviso-caja ${tramosConProblema.some((t) => t.ajuste === 'canaleta') && !tramosConProblema.some((t) => t.ajuste !== 'canaleta') ? 'ok' : ''}`} style={{ margin: '0 0 12px' }}>
-                  <b>
-                    {tramosConProblema.some((t) => t.ajuste === 'falta')
-                      ? 'El claro escrito es menor que el que usa esta modulación'
-                      : tramosConProblema.some((t) => t.ajuste === 'sobra')
-                        ? 'Queda un hueco que la canaleta no rellena'
-                        : 'Cierra con canaleta'}
-                  </b>
-                  {tramosConProblema.map((t) => (
-                    <span key={t.id}>
-                      {t.nombre}: {t.mensaje}
-                      {/* los dos números, que es lo que se compara: lo que se
-                          escribió al abrir el área y lo que miden las piezas */}
-                      {t.ajuste === 'falta' &&
-                        ` · Claro escrito ${formatear(t.claroCm, unidad)}, armado ${formatear(anchoTotal(t.cabinas), unidad)}`}
-                      {(t.pilastrasFijas?.length ?? 0) > 0 &&
-                        ` · Entre las ${(t.pilastras?.length ?? 0)} pilastras hay que repartir ${sumaPilastras(t).toFixed(1)} cm`}
-                    </span>
-                  ))}
-                  {tramosConProblema.some((t) => t.ajuste === 'falta') && (
+                {tramosConProblema.length > 0 && (
+                  <details className={`aviso-caja ${tramosConProblema.some((t) => t.ajuste === 'canaleta') && !tramosConProblema.some((t) => t.ajuste !== 'canaleta') ? 'ok' : ''}`}>
+                    <summary>
+                      <b>
+                        {tramosConProblema.some((t) => t.ajuste === 'falta')
+                          ? 'El claro escrito es menor que el que usa esta modulación'
+                          : tramosConProblema.some((t) => t.ajuste === 'sobra')
+                            ? 'Queda un hueco que la canaleta no rellena'
+                            : 'Cierra con canaleta'}
+                      </b>
+                    </summary>
+                    {tramosConProblema.map((t) => (
+                      <span key={t.id}>
+                        {t.nombre}: {t.mensaje}
+                        {/* los dos números, que es lo que se compara: lo que se
+                            escribió al abrir el área y lo que miden las piezas */}
+                        {t.ajuste === 'falta' &&
+                          ` · Claro escrito ${formatear(t.claroCm, unidad)}, armado ${formatear(anchoTotal(t.cabinas), unidad)}`}
+                        {(t.pilastrasFijas?.length ?? 0) > 0 &&
+                          ` · Entre las ${(t.pilastras?.length ?? 0)} pilastras hay que repartir ${sumaPilastras(t).toFixed(1)} cm`}
+                      </span>
+                    ))}
+                    {tramosConProblema.some((t) => t.ajuste === 'falta') && (
+                      <span>
+                        Las medidas que escribís mandan sobre el claro: el plano queda armado con
+                        ellas y marcado en rojo. Si el claro de verdad es el escrito, achicá una
+                        pieza; si no, corregí el claro en el paso del área.
+                      </span>
+                    )}
+                  </details>
+                )}
+
+                {avisosAccesible.length > 0 && (
+                  <details className="aviso-caja">
+                    <summary><b>{ICONO_MR} El {CUBICULO_MR.toLowerCase()} no llega a su ancho</b></summary>
+                    {avisosAccesible.map((t) => (
+                      <span key={t.id}>
+                        {t.avisoAccesible}
+                        {/* Con pilastras clavadas a mano el buscador no las puede achicar para
+                            darle ancho al cubículo, así que la salida no es solo el claro. */}
+                        {pilastrasElegidas > 0 &&
+                          ` O soltá las ${pilastrasElegidas} pilastra${pilastrasElegidas === 1 ? '' : 's'} que elegiste a mano: mientras estén clavadas no se pueden achicar para darle ese ancho.`}
+                      </span>
+                    ))}
+                  </details>
+                )}
+
+                {lateralCorregida && (
+                  <details className="aviso-caja">
+                    <summary><b>{ICONO_MR} La pilastra lateral del {CUBICULO_MR.toLowerCase()} se cambió sola</b></summary>
                     <span>
-                      Las medidas que escribís mandan sobre el claro: el plano queda armado con
-                      ellas y marcado en rojo. Si el claro de verdad es el escrito, achicá una
-                      pieza; si no, corregí el claro en el paso del área.
+                      Con la de {lateralPedida} el frente quedaba de <b>{frenteQueDaba}</b> cm y no hay pieza
+                      tan angosta: la más chica es de {minimaPl}. El plano va con laterales de{' '}
+                      <b>{frenteMr.pilastra}</b> y un frente de <b>{frenteMr.frente}</b> cm. Si necesitás la
+                      de {lateralPedida}, agrandá el cubículo o achicá la puerta.
                     </span>
-                  )}
-                </div>
-              )}
+                  </details>
+                )}
 
-              {avisosAccesible.length > 0 && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>{ICONO_MR} El {CUBICULO_MR.toLowerCase()} no llega a su ancho</b>
-                  {avisosAccesible.map((t) => (
-                    <span key={t.id}>
-                      {t.avisoAccesible}
-                      {/* Con pilastras clavadas a mano el buscador no las puede achicar para
-                          darle ancho al cubículo, así que la salida no es solo el claro. */}
-                      {pilastrasElegidas > 0 &&
-                        ` O soltá las ${pilastrasElegidas} pilastra${pilastrasElegidas === 1 ? '' : 's'} que elegiste a mano: mientras estén clavadas no se pueden achicar para darle ese ancho.`}
+                {frenteAngosto && (
+                  <details className="aviso-caja">
+                    <summary><b>{ICONO_MR} El frente del {CUBICULO_MR.toLowerCase()} queda de {frenteMr.frente} cm</b></summary>
+                    <span>
+                      No hay pieza tan angosta: la más chica es de {minimaPl}, y ni con las laterales más
+                      chicas alcanza. La puerta de {frenteMr.puerta} casi se come sola los{' '}
+                      {cabinaMr.anchoCm} cm del cubículo: agrandalo o achicá la puerta.
                     </span>
-                  ))}
-                </div>
-              )}
+                  </details>
+                )}
 
-              {lateralCorregida && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>{ICONO_MR} La pilastra lateral del {CUBICULO_MR.toLowerCase()} se cambió sola</b>
-                  <span>
-                    Con la de {lateralPedida} el frente quedaba de <b>{frenteQueDaba}</b> cm y no hay pieza
-                    tan angosta: la más chica es de {minimaPl}. El plano va con laterales de{' '}
-                    <b>{frenteMr.pilastra}</b> y un frente de <b>{frenteMr.frente}</b> cm. Si necesitás la
-                    de {lateralPedida}, agrandá el cubículo o achicá la puerta.
-                  </span>
-                </div>
-              )}
+                {avisosDeCentros.length > 0 && (
+                  <details className="aviso-caja">
+                    <summary><b>Revisá los centros de carga</b></summary>
+                    {avisosDeCentros.map((a, i) => (
+                      <span key={i}>{a}</span>
+                    ))}
+                    <span>
+                      El inodoro se instala en la descarga, así que si queda montado sobre un panel o
+                      una pilastra hay que correr la pieza. Con <b>Modular desde los centros</b> la app
+                      acomoda las piezas sola.
+                    </span>
+                  </details>
+                )}
 
-              {frenteAngosto && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>{ICONO_MR} El frente del {CUBICULO_MR.toLowerCase()} queda de {frenteMr.frente} cm</b>
-                  <span>
-                    No hay pieza tan angosta: la más chica es de {minimaPl}, y ni con las laterales más
-                    chicas alcanza. La puerta de {frenteMr.puerta} casi se come sola los{' '}
-                    {cabinaMr.anchoCm} cm del cubículo: agrandalo o achicá la puerta.
-                  </span>
-                </div>
-              )}
+                {esDeLinea(config.color) && (
+                  <details className="aviso-caja">
+                    <summary><b>El color todavía no está definido</b></summary>
+                    <span>
+                      El área va con <b>{COLOR_DE_LINEA}</b>, que cotiza con la tarifa de línea.
+                      Sirve para mandar la cotización, pero <b>no para fabricar</b>: antes de que el
+                      plano se vaya a producción hay que volver al paso de color y elegir cuál es.
+                    </span>
+                  </details>
+                )}
 
-              {avisosDeCentros.length > 0 && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>Revisá los centros de carga</b>
-                  {avisosDeCentros.map((a, i) => (
-                    <span key={i}>{a}</span>
-                  ))}
-                  <span>
-                    El inodoro se instala en la descarga, así que si queda montado sobre un panel o
-                    una pilastra hay que correr la pieza. Con <b>Modular desde los centros</b> la app
-                    acomoda las piezas sola.
-                  </span>
-                </div>
-              )}
+                {anchoSinSalida && (
+                  <details className="aviso-caja">
+                    <summary><b>Esa medida no se puede armar con piezas de catálogo</b></summary>
+                    <span>
+                      Se pidió <b>{formatear(anchoSinSalida.plan.pedidoCm, unidad)}</b> para la
+                      cabina {anchoSinSalida.cabina} y lo más cerca que llega es{' '}
+                      <b>{formatear(anchoSinSalida.plan.logradoCm, unidad)}</b>.
+                    </span>
+                    <span>
+                      El ancho de una cabina es la puerta más lo que le toca de la pilastra de cada
+                      lado, y las tres salen de la ficha de <b>{config.modelo}</b>: no hay
+                      combinación que caiga justo en ese número. O se pide una medida que sí se pueda
+                      armar, o se da de alta la pieza que falta desde <b>Piezas especiales</b> y se
+                      vuelve a escribir.
+                    </span>
+                  </details>
+                )}
 
-              {esDeLinea(config.color) && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>El color todavía no está definido</b>
-                  <span>
-                    El área va con <b>{COLOR_DE_LINEA}</b>, que cotiza con la tarifa de línea.
-                    Sirve para mandar la cotización, pero <b>no para fabricar</b>: antes de que el
-                    plano se vaya a producción hay que volver al paso de color y elegir cuál es.
-                  </span>
-                </div>
-              )}
+                {medidasInventadas.length > 0 && (
+                  <details className="aviso-caja">
+                    <summary><b>Hay medidas que no se fabrican</b></summary>
+                    <span>{medidasInventadas.join(' · ')}.</span>
+                    <span>
+                      Esas medidas no están en la ficha de <b>{config.modelo}</b> ni dadas de alta
+                      como pieza especial, así que el plano y la cotización salen con un número que
+                      planta no puede cortar. O se cambia la pieza por una de catálogo, o se da de
+                      alta la especial desde <b>Piezas especiales</b> antes de mandar la cotización.
+                    </span>
+                  </details>
+                )}
 
-              {anchoSinSalida && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>Esa medida no se puede armar con piezas de catálogo</b>
-                  <span>
-                    Se pidió <b>{formatear(anchoSinSalida.plan.pedidoCm, unidad)}</b> para la
-                    cabina {anchoSinSalida.cabina} y lo más cerca que llega es{' '}
-                    <b>{formatear(anchoSinSalida.plan.logradoCm, unidad)}</b>.
-                  </span>
-                  <span>
-                    El ancho de una cabina es la puerta más lo que le toca de la pilastra de cada
-                    lado, y las tres salen de la ficha de <b>{config.modelo}</b>: no hay
-                    combinación que caiga justo en ese número. O se pide una medida que sí se pueda
-                    armar, o se da de alta la pieza que falta desde <b>Piezas especiales</b> y se
-                    vuelve a escribir.
-                  </span>
-                </div>
-              )}
+                {centralesChicas.length > 0 && (
+                  <details className="aviso-caja">
+                    <summary><b>Hay pilastras centrales de menos de {PILASTRA_MINIMA_CM} cm</b></summary>
+                    <span>
+                      {centralesChicas.join(' · ')}.
+                    </span>
+                    <span>
+                      La regla pide <b>{PILASTRA_MINIMA_CM} cm como mínimo</b> en una central, porque
+                      carga los paneles de las dos cabinas que tiene a los lados. La app nunca la
+                      propone de arranque: si salió así es porque el claro no cierra de otra forma, o
+                      porque se eligió a mano. Antes de mandar el plano, revisá si caben menos cabinas
+                      o una puerta más angosta.
+                    </span>
+                  </details>
+                )}
 
-              {medidasInventadas.length > 0 && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>Hay medidas que no se fabrican</b>
-                  <span>{medidasInventadas.join(' · ')}.</span>
-                  <span>
-                    Esas medidas no están en la ficha de <b>{config.modelo}</b> ni dadas de alta
-                    como pieza especial, así que el plano y la cotización salen con un número que
-                    planta no puede cortar. O se cambia la pieza por una de catálogo, o se da de
-                    alta la especial desde <b>Piezas especiales</b> antes de mandar la cotización.
-                  </span>
-                </div>
-              )}
-
-              {centralesChicas.length > 0 && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>Hay pilastras centrales de menos de {PILASTRA_MINIMA_CM} cm</b>
-                  <span>
-                    {centralesChicas.join(' · ')}.
-                  </span>
-                  <span>
-                    La regla pide <b>{PILASTRA_MINIMA_CM} cm como mínimo</b> en una central, porque
-                    carga los paneles de las dos cabinas que tiene a los lados. La app nunca la
-                    propone de arranque: si salió así es porque el claro no cierra de otra forma, o
-                    porque se eligió a mano. Antes de mandar el plano, revisá si caben menos cabinas
-                    o una puerta más angosta.
-                  </span>
-                </div>
-              )}
-
-              {piezasSinSoporte.length > 0 && (
-                <div className="aviso-caja" style={{ margin: '0 0 12px' }}>
-                  <b>Hay pilastras reforzadas</b>
-                  <span>
-                    {piezasSinSoporte.join(' · ')}. De {PIEZA_PIDE_COSTILLA_CM} cm para arriba una
-                    pilastra de punta no trabaja sola, así que la app le pone una <b>costilla de 19</b>
-                    —del lado de la puerta, a unos centímetros del canto— y ya entra en el despiece.
-                    Si en obra va de otra forma, tocá la pieza en el plano y cambiala por
-                    <b> refuerzo</b>, que es la diagonal del muro a la pieza del frente y va en el
-                    juego de herrajes.
-                  </span>
-                </div>
-              )}
+                {piezasSinSoporte.length > 0 && (
+                  <details className="aviso-caja">
+                    <summary><b>Hay pilastras reforzadas</b></summary>
+                    <span>
+                      {piezasSinSoporte.join(' · ')}. De {PIEZA_PIDE_COSTILLA_CM} cm para arriba una
+                      pilastra de punta no trabaja sola, así que la app le pone una <b>costilla de 19</b>
+                      —del lado de la puerta, a unos centímetros del canto— y ya entra en el despiece.
+                      Si en obra va de otra forma, tocá la pieza en el plano y cambiala por
+                      <b> refuerzo</b>, que es la diagonal del muro a la pieza del frente y va en el
+                      juego de herrajes.
+                    </span>
+                  </details>
+                )}
+              </div>
 
               <div className="editor">
                 <div className="lienzo-wrap">

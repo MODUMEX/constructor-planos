@@ -591,7 +591,7 @@ export default function EditorPlano({
       <svg
         ref={svgRef}
         viewBox={`${caja.x} ${caja.y} ${caja.w} ${caja.h}`}
-        style={{ width: '100%', maxWidth: 1180, height: 'auto', maxHeight: '100%', touchAction: 'none' }}
+        style={{ width: '100%', maxWidth: 1180, height: 'auto', touchAction: 'none' }}
         onPointerMove={moviendo}
         onPointerUp={terminarArrastre}
         onPointerCancel={terminarArrastre}
