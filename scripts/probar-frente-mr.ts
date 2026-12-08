@@ -196,5 +196,44 @@ console.log('— el relleno del rincón también sale de medida de catálogo')
   ok(aviso.includes('2 cm para cubrir en obra'), `el aviso dice cuánto queda para obra: "${aviso.slice(-95)}"`)
 }
 
+console.log('')
+console.log('— la lateral elegida a mano que CIERRA JUSTO sale como se pidió')
+{
+  // Dayanna, 8-dic-2026: *"escojo la de 35 o 30 y se pone la de 40"*. En una
+  // cabina de 152 con puerta de 92 y cierre de 19, la de 40 cierra contra la
+  // puerta dejando 1 cm —que se cubre en obra, como el resto del plano— y el
+  // plano la descartaba por "frente demasiado angosto", volviendo a la que
+  // elige la modulación.
+  const c = cab(152, 92)
+  const config = cfg({
+    anchoAccesibleCm: 152, puertaAccesibleCm: 92,
+    pilastraLateralMrCm: 40, pilastraCierreMrCm: 19,
+  })
+  const f = frenteAccesible(c, config)
+  ok(f.pilastra === 40, `pedida 40 → lateral ${f.pilastra}`)
+  ok(f.frente === 0, `  y el rincón es ella sola, sin pieza de frente: ${f.frente}`)
+  ok(152 - f.pilastra - f.puerta - f.cierre <= 3, '  con 1 cm para cubrir en obra, no más de 3')
+  ok(cuartoPmr(tramo(c), config)?.aviso == null, '  y sin aviso: no es un problema, cierra')
+}
+
+console.log('')
+console.log('— pero la que deja un frente que no es pieza se descarta Y SE AVISA')
+{
+  // La de 35 sobre esa misma cabina deja 6 cm de frente: no hay pilastra tan
+  // angosta, así que el plano vuelve a la que elige la modulación. Lo que no
+  // puede es hacerlo callado.
+  const c = cab(152, 92)
+  const config = cfg({
+    anchoAccesibleCm: 152, puertaAccesibleCm: 92,
+    pilastraLateralMrCm: 35, pilastraCierreMrCm: 19,
+  })
+  const f = frenteAccesible(c, config)
+  ok(f.pilastra !== 35, `pedida 35 → el plano va con la de ${f.pilastra}`)
+  // es la misma cuenta con la que la pantalla decide mostrar el aviso
+  ok(f.pilastra !== (config.pilastraLateralMrCm as number),
+    '  y la pantalla lo nota, esté el rincón juntado o no')
+  ok(152 - 92 - 35 - 19 < Math.min(...ANCHOS_PILASTRA), '  porque el frente quedaba de 6 cm')
+}
+
 console.log(mal === 0 ? '\nTodo cuadra.' : `\n${mal} caso(s) mal.`)
 process.exit(mal === 0 ? 0 : 1)

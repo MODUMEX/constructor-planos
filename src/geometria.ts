@@ -2,7 +2,7 @@ import type { Cabina, Config, Tramo } from './types'
 import { alturasDeConfig, anchosPanelFabrica, anchosPilastra, COSTILLA_MINIMA_CM, GRUESO_PILASTRA } from './catalog'
 import {
   anchoTotal, divisorDelCuarto, frenteAccesible, ladoDePilastra, ladosDeCabina, lugaresDe,
-  profundidadAccesible, profundidadDelLugar,
+  OBRA_TOLERANCIA_CM, profundidadAccesible, profundidadDelLugar,
 } from './modulacion'
 import { esVariacionPanel } from './catalog'
 // se mudó a modulación —que es de quien depende este archivo— pero se sigue
@@ -395,6 +395,10 @@ function avisoDelFrente(
   // sola pieza y el frente cierra igual
   if (juntada) return null
   if (frente <= 0) {
+    // La lateral elegida a mano puede cerrar justo contra la puerta: ahí no
+    // falta frente, sobran a lo sumo un par de centímetros que se cubren en
+    // obra, igual que cuando el rincón sale de una sola pieza.
+    if (aMano && sobranteCm >= 0 && sobranteCm <= OBRA_TOLERANCIA_CM) return null
     return `La puerta de ${puerta} y la pilastra lateral de ${pilastra} ya suman los ${ancho} cm de la`
       + ` cabina accesible: no queda frente. Agrandá la cabina o achicá la puerta.`
   }

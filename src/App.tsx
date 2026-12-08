@@ -567,8 +567,12 @@ export default function App() {
    * error.
    */
   const lateralPedida = config.pilastraLateralMrCm
+  // Se pidió una lateral y el plano NO la está usando. Antes esto pedía además
+  // que el rincón no estuviera juntado, y justo así es como sale cuando la
+  // medida elegida se descarta: el plano volvía a la que elige la modulación
+  // —se pedía la de 35 y salía la de 40— sin decir una palabra.
   const lateralCorregida = esVariacion && lateralPedida != null && lateralPedida > 0
-    && !frenteMr.juntada && frenteMr.pilastra !== lateralPedida
+    && frenteMr.pilastra !== lateralPedida
   const frenteQueDaba = lateralCorregida
     ? Math.round((cabinaMr.anchoCm - frenteMr.puerta - lateralPedida
       - (config.pilastraCierreMrCm ?? lateralPedida)) * 10) / 10
@@ -2433,10 +2437,21 @@ export default function App() {
                   <details className="aviso-caja">
                     <summary><b>{ICONO_MR} La pilastra lateral del {CUBICULO_MR.toLowerCase()} se cambió sola</b></summary>
                     <span>
-                      Con la de {lateralPedida} el frente quedaba de <b>{frenteQueDaba}</b> cm y no hay pieza
-                      tan angosta: la más chica es de {minimaPl}. El plano va con laterales de{' '}
-                      <b>{frenteMr.pilastra}</b> y un frente de <b>{frenteMr.frente}</b> cm. Si necesitás la
-                      de {lateralPedida}, agrandá el cubículo o achicá la puerta.
+                      {frenteQueDaba < 0 ? (
+                        <>
+                          Con la de {lateralPedida} se pasa del ancho: la puerta de {frenteMr.puerta} y la
+                          de cierre ya se llevan los {cabinaMr.anchoCm} cm del cubículo.
+                        </>
+                      ) : (
+                        <>
+                          Con la de {lateralPedida} el frente quedaba de <b>{frenteQueDaba}</b> cm y no hay
+                          pieza tan angosta: la más chica es de {minimaPl}.
+                        </>
+                      )}{' '}
+                      El plano va con la de <b>{frenteMr.pilastra}</b>
+                      {frenteMr.frente > 0 ? <> y un frente de <b>{frenteMr.frente}</b> cm</> : null}. Si
+                      necesitás la de {lateralPedida}, cambiale la medida a la pilastra de cierre —el
+                      menú de cada una te dice con cuál entra—, agrandá el cubículo o achicá la puerta.
                     </span>
                   </details>
                 )}

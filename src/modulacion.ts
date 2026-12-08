@@ -697,7 +697,7 @@ const FRENTE_MR_MIN_CM = 10
  * medida de catálogo: con canaleta, repartidos en las juntas o contra el muro.
  * Más que esto ya no es un ajuste, es una pieza que falta.
  */
-const OBRA_TOLERANCIA_CM = 3
+export const OBRA_TOLERANCIA_CM = 3
 
 /**
  * Qué medida les toca a las dos pilastras del frente de la accesible.
@@ -752,14 +752,28 @@ export function frenteAccesible(
   const pedidaCierre = config.pilastraCierreMrCm
   let cierre = pedidaCierre != null && pedidaCierre > 0 ? pedidaCierre : pilastra
   const sobra = (p: number, c: number) => Math.round((cabina.anchoCm - puerta - p - c) * 10) / 10
-  // Una lateral elegida a mano que no deja frente FABRICABLE no se respeta: la
-  // pieza del frente no puede salir más angosta que la pilastra más chica del
-  // catálogo. Con 24 y 24 sobre un cubículo de 150 con puerta de 100 quedaba
-  // una de 2 cm, que se iba así al plano, al despiece y a la cotización. Se
-  // vuelve a las que sí cierran y la pantalla avisa del cambio.
   const minima = Math.min(...ANCHOS_PILASTRA)
+  /**
+   * Si un par de laterales CIERRA el frente. Hay dos formas:
+   *
+   *  - dejando una pieza de frente que se pueda fabricar, o sea de la pilastra
+   *    más angosta del catálogo para arriba;
+   *  - cerrando justo contra la puerta: ahí el rincón es una sola pieza —la
+   *    lateral— y el par de centímetros que falte se cubre en obra, igual que
+   *    en el resto del plano.
+   *
+   * Lo que no cierra es quedarse en el medio: un frente de 5 cm no es pieza.
+   * Con 24 y 24 sobre un cubículo de 150 con puerta de 100 quedaban 2 cm, que
+   * se iban así al plano, al despiece y a la cotización.
+   */
+  const entra = (p: number, c: number) => {
+    const s = sobra(p, c)
+    return s >= minima || (s >= 0 && s <= OBRA_TOLERANCIA_CM)
+  }
+  // Una lateral elegida a mano que no cierra no se respeta: se vuelve a las
+  // que sí y la pantalla avisa del cambio.
   let forzada = aMano
-  if (sobra(pilastra, cierre) < minima && sobra(automatica, automatica) >= minima) {
+  if (!entra(pilastra, cierre) && entra(automatica, automatica)) {
     pilastra = automatica
     cierre = automatica
     forzada = false
@@ -780,6 +794,10 @@ export function frenteAccesible(
   let juntada = false
   const delModelo = anchosPilastra(config.modelo)
   const topePilastra = Math.max(...delModelo)
+  // La lateral elegida a mano cierra JUSTO contra la puerta: no hay pieza de
+  // frente que cortar, el rincón es ella sola y lo poco que falte va a obra.
+  // Sin esto el despiece sacaba una pilastra de 1 cm.
+  if (forzada && frente > 0 && frente < minima) frente = 0
   // La lateral ELEGIDA A MANO no se junta con el relleno. Juntarlas la
   // cambiaba —se pedía una de 30 y salía una de 40, porque el relleno se le
   // sumaba entero— y desde el plano no había forma de pedir la de 30: con
