@@ -36,7 +36,7 @@ import { contarSolicitudes } from './solicitudes'
 import { coloresMxAgrupados, eligeColorMx, slugRenderMx } from './coloresMx'
 import { fotoDe, fotosHerraje, faltanFotosHerraje, SIN_FOTO_PROPIA, terminacionesDe, urlDeFoto } from './renders'
 import {
-  anchoAccesibleDe, anchosConPilastras, anchoTotal, bom, centralesAngostas, claroDeOrinales, compensarPilastra, crearTramos, esEspacioLibre,
+  anchoAccesibleDe, anchosConPilastras, anchoTotal, bom, centralesAngostas, claroDeOrinales, compensarPilastra, crearTramos, crecerPorRincon, esEspacioLibre,
   frenteAccesible, invertirTramo, modularConCatalogo, nuevoId, pedidoDeModulacion,
   PANEL_MIN_ADENTRO_CM, piezasQuePidenCostilla, type PlanDeAncho, profundidadAccesible, reajustarConPuertas, recesoDe, remodularTira,
 } from './modulacion'
@@ -552,6 +552,11 @@ export default function App() {
   const cabinaMr = area.tramos[0]?.cabinas.find((c) => c.tipo === 'accesible')
     ?? { puerta: { anchoCm: config.puertaAccesibleCm ?? 100 }, anchoCm: config.anchoAccesibleCm } as Cabina
   const frenteMr = frenteAccesible(cabinaMr, config)
+  /**
+   * Lo que el cubículo se ensanchó para que el rincón saliera de una pieza.
+   * Hay que decirlo: el ancho que se ve en el plano no es el que se escribió.
+   */
+  const crecioMr = esVariacion ? crecerPorRincon(config) : 0
   /**
    * La pieza del frente no puede salir más angosta que la pilastra más chica
    * del catálogo: no hay nada tan finito que cortar. Pasa cuando la lateral se
@@ -2434,6 +2439,29 @@ export default function App() {
                           ` O soltá las ${pilastrasElegidas} pilastra${pilastrasElegidas === 1 ? '' : 's'} que elegiste a mano: mientras estén clavadas no se pueden achicar para darle ese ancho.`}
                       </span>
                     ))}
+                  </details>
+                )}
+
+                {crecioMr > 0 && (
+                  <details className="aviso-caja ok">
+                    <summary>
+                      <b>
+                        {ICONO_MR} El {CUBICULO_MR.toLowerCase()} se ensanchó a {formatear(cabinaMr.anchoCm, unidad)}
+                      </b>
+                    </summary>
+                    <span>
+                      El rincón del frente necesitaba{' '}
+                      <b>{formatear(cabinaMr.anchoCm - frenteMr.puerta - frenteMr.cierre - crecioMr, unidad)}</b>, que no es
+                      medida de catálogo, y la pilastra que le sigue es la de{' '}
+                      <b>{formatear(frenteMr.pilastra, unidad)}</b>. En vez de partir el rincón en dos piezas se
+                      corrió el panel: el cubículo pasó de {formatear(config.anchoAccesibleCm, unidad)} a{' '}
+                      {formatear(cabinaMr.anchoCm, unidad)} y esos {formatear(crecioMr, unidad)} salen del resto de la
+                      tira —los mingitorios o las cabinas vecinas—.
+                    </span>
+                    <span>
+                      Si preferís que el cubículo no se mueva, elegí la pilastra lateral a mano tocándola
+                      en el plano: con una medida pedida el ancho se respeta tal cual.
+                    </span>
                   </details>
                 )}
 

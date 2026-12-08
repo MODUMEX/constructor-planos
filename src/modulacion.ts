@@ -382,7 +382,7 @@ export function modularConCatalogo(
  */
 export function anchoAccesibleDe(config: Config): number {
   if (config.tipologia === 'PMR') return config.anchoPmrCuartoCm ?? 162
-  return config.anchoAccesibleCm
+  return Math.round((config.anchoAccesibleCm + crecerPorRincon(config)) * 10) / 10
 }
 
 export function modular(
@@ -732,6 +732,44 @@ export function lateralesDelFrente(
 }
 
 /**
+ * Lo que la cabina accesible tiene que ENSANCHARSE para que el rincón del
+ * frente salga de una sola pilastra.
+ *
+ * Dayanna, 8-dic-2026: con 152 de ancho y puerta de 100 el rincón daba 28 cm,
+ * que no es medida de catálogo, y el plano lo partía en una de 17 y una de 10
+ * con su costilla. *"Se puede poner una de 30 y correr el panel, robarle
+ * espacio a los mingitorios"*: la cabina manda sobre el resto de la tira, así
+ * que en vez de encoger el rincón y perder centímetros contra el muro, el
+ * panel divisor se corre y esos centímetros salen de los mingitorios o de las
+ * cabinas vecinas.
+ *
+ * Se crece hasta OBRA_TOLERANCIA_CM y ni un milímetro más: pasado eso sería
+ * robarle demasiado al resto de la tira, y el rincón se resuelve como siempre
+ * —baja a la medida que le sigue por debajo, o va en dos piezas—.
+ *
+ * Con la lateral elegida a mano no se mueve nada: ahí manda la medida pedida.
+ */
+export function crecerPorRincon(config: Config): number {
+  if (!esVariacionPanel(config.tipologia)) return 0
+  const pedida = config.pilastraLateralMrCm
+  if (pedida != null && pedida > 0) return 0
+  const puerta = Math.max(0, config.puertaAccesibleCm || 100)
+  const pedidoCierre = config.pilastraCierreMrCm
+  const cierre = Math.max(
+    pedidoCierre != null && pedidoCierre > 0 ? pedidoCierre : 0,
+    CIERRE_MR_MINIMO_CM,
+  )
+  const necesita = Math.round((config.anchoAccesibleCm - puerta - cierre) * 10) / 10
+  if (necesita <= 0) return 0
+  const delModelo = anchosPilastra(config.modelo)
+  if (delModelo.includes(necesita)) return 0
+  const arriba = delModelo.filter((a) => a > necesita)
+  if (!arriba.length) return 0
+  const sube = Math.round((Math.min(...arriba) - necesita) * 10) / 10
+  return sube <= OBRA_TOLERANCIA_CM ? sube : 0
+}
+
+/**
  * Cómo se reparte el FRENTE de la cabina de movilidad reducida en las
  * tipologías "variación panel": pilastra lateral, frente y puerta.
  *
@@ -1029,7 +1067,12 @@ export function rinconEnSandwich(tramo: Tramo, config: Config, k: number): boole
   // Dos piezas canto con canto, venga de donde venga: porque juntas se pasan
   // de la pilastra más ancha del modelo, o porque la lateral se eligió a mano
   // y no se junta. Pasado ese tope el relleno ya es un PANEL y no pide nada.
-  return familiaDelFrente(f.frente, config.modelo) === 'PL'
+  if (familiaDelFrente(f.frente, config.modelo) !== 'PL') return false
+  // Pero el soporte lo sigue mandando el TAMAÑO (Dayanna, 8-dic-2026: *"me
+  // agrega la costilla que solo va en pl mayores de 40cm"*). Un rincón de dos
+  // piezas chicas —una de 17 y una de 10— no lleva nada: la costilla arranca
+  // donde arranca para cualquier otra pieza del frente.
+  return f.pilastra >= PIEZA_PIDE_COSTILLA_CM || f.frente >= PIEZA_PIDE_COSTILLA_CM
 }
 
 /**

@@ -10,7 +10,7 @@
  *
  *   npm run probar-frente-mr
  */
-import { frenteAccesible, rinconEnSandwich, soportesDe } from '../src/modulacion'
+import { anchoAccesibleDe, crecerPorRincon, frenteAccesible, rinconEnSandwich, soportesDe } from '../src/modulacion'
 import { ANCHOS_PILASTRA, COSTILLA_MINIMA_CM } from '../src/catalog'
 import { CIERRE_MR_MINIMO_CM } from '../src/modulacion'
 import { medidasQueNoExisten, piezasDeArea } from '../src/exportar/piezas'
@@ -95,18 +95,49 @@ console.log('— la lateral puesta a mano MANDA: sale la medida que se eligió')
 }
 
 console.log('')
-console.log('— dos piezas canto con canto piden costilla, se junten o no')
+console.log('— el rincón que no es de catálogo ensancha la cabina, en vez de partirse')
 {
+  // Dayanna, 8-dic-2026: 152 con puerta de 100 dejaba un rincón de 28 —que no
+  // se fabrica— y el plano sacaba una de 17 más una de 10 con su costilla.
+  // *"Se puede poner una de 30 y correr el panel, robarle espacio a los
+  // mingitorios"*: la cabina manda sobre el resto de la tira.
+  const config = cfg({ anchoAccesibleCm: 152, puertaAccesibleCm: 100 })
+  ok(crecerPorRincon(config) === 2, `152 con puerta de 100 crece ${crecerPorRincon(config)} cm`)
+  ok(anchoAccesibleDe(config) === 154, `  y la cabina se planta en ${anchoAccesibleDe(config)}`)
+  const f = frenteAccesible(cab(154, 100), config)
+  ok(f.pilastra === 30 && f.frente === 0 && f.cierre === 24,
+    `  con el rincón de UNA pieza: ${f.pilastra} + ${f.puerta} + ${f.cierre}`)
+  // y no se estira más de la cuenta: un rincón que pide 5 cm se queda como está
+  const c204 = cfg({ anchoAccesibleCm: 204, puertaAccesibleCm: 100 })
+  ok(crecerPorRincon(c204) === 0, 'un rincón que pediría 5 cm no mueve la cabina')
+  // ni cuando la lateral se eligió a mano: ahí manda la medida pedida
+  const aMano = cfg({ anchoAccesibleCm: 152, puertaAccesibleCm: 100, pilastraLateralMrCm: 10 })
+  ok(crecerPorRincon(aMano) === 0, 'con la lateral elegida a mano tampoco se mueve')
+}
+
+console.log('')
+console.log('— dos piezas canto con canto: la costilla la manda el TAMAÑO')
+{
+  // Rincón chico, de 10 + 18: son dos piezas, pero ninguna llega a los 50 que
+  // piden soporte, así que no lleva costilla (Dayanna, 8-dic-2026).
   const c = cab(152, 100)
   const config = cfg({ anchoAccesibleCm: 152, pilastraLateralMrCm: 10, pilastraCierreMrCm: 24 })
   const t = tramo(c)
-  ok(rinconEnSandwich(t, config, 0), 'con la lateral a mano el rincón va en sándwich')
-  const sop = soportesDe(t, config)
+  ok(!rinconEnSandwich(t, config, 0), 'un rincón de dos piezas chicas NO pide costilla')
+  ok(soportesDe(t, config)[0] == null, '  y en el plano no sale ningún soporte')
+  const aviso = cuartoPmr(t, config)?.aviso
+  ok(aviso != null && aviso.includes('DOS piezas') && !aviso.includes('costilla'),
+    '  pero la pantalla sí avisa que el rincón sale en dos')
+
+  // Rincón grande, de 19 + 60 sobre 204: el relleno pasa de los 50 y la junta
+  // se amarra con la costilla, como siempre.
+  const c2 = cab(204, 100)
+  const config2 = cfg({ anchoAccesibleCm: 204, puertaAccesibleCm: 100 })
+  const t2 = tramo(c2)
+  ok(rinconEnSandwich(t2, config2, 0), 'con una pieza de 50 o más sí va en sándwich')
+  const sop = soportesDe(t2, config2)
   ok(sop[0]?.tipo === 'costilla' && sop[0]?.anchoCm === COSTILLA_MINIMA_CM,
     `  y sale la costilla de ${sop[0]?.anchoCm} cm`)
-  const aviso = cuartoPmr(t, config)?.aviso
-  ok(aviso != null && aviso.includes('DOS piezas') && aviso.includes('costilla'),
-    '  y la pantalla lo dice, en vez de cambiar la medida por detrás')
 }
 
 console.log('')

@@ -1,5 +1,5 @@
 import type { Cabina, Config, Tramo } from './types'
-import { alturasDeConfig, anchosPanelFabrica, anchosPilastra, COSTILLA_MINIMA_CM, GRUESO_PILASTRA } from './catalog'
+import { alturasDeConfig, anchosPanelFabrica, anchosPilastra, COSTILLA_MINIMA_CM, GRUESO_PILASTRA, PIEZA_PIDE_COSTILLA_CM } from './catalog'
 import {
   anchoTotal, divisorDelCuarto, frenteAccesible, ladoDePilastra, ladosDeCabina, lugaresDe,
   OBRA_TOLERANCIA_CM, profundidadAccesible, profundidadDelLugar,
@@ -450,9 +450,14 @@ function avisoDelFrente(
       ? ` La resta no daba una medida de catálogo, así que la pieza del frente bajó a ${frente} y quedan`
         + ` ${sobranteCm} cm para cubrir en obra.`
       : ''
+    // La costilla la manda el TAMAÑO de la pieza, no la junta: un rincón de
+    // dos piezas chicas no lleva nada (Dayanna, 8-dic-2026).
+    const amarre = pilastra >= PIEZA_PIDE_COSTILLA_CM || frente >= PIEZA_PIDE_COSTILLA_CM
+      ? `, con una costilla de ${COSTILLA_MINIMA_CM} cm por detrás de la junta`
+      : ''
     return `La lateral de ${pilastra} cm la elegiste vos, así que el rincón de la cabina accesible`
-      + ` sale en DOS piezas: ${pilastra} + ${frente}, con una costilla de ${COSTILLA_MINIMA_CM} cm por`
-      + ` detrás de la junta.${enObra} Para que salga de una sola, poné «que la elija la modulación».`
+      + ` sale en DOS piezas: ${pilastra} + ${frente}${amarre}.${enObra} Para que salga de una sola,`
+      + ` poné «que la elija la modulación».`
   }
 
   if (frente <= tope && pilastra + frente > tope) {
