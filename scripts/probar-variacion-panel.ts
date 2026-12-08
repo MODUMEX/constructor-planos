@@ -89,19 +89,22 @@ console.log('\n3 · el frente: pilastra lateral + frente + puerta + pilastra de 
   const tramos = crearTramos('MR_PANEL_U', 500, 3, c)
   const acc = tramos[0].cabinas[0]
   revisar('la accesible arranca la tira', acc?.tipo === 'accesible')
-  revisar('y se planta en el ancho pedido', acc?.anchoCm === 204, `${acc?.anchoCm}`)
+  // Se pidieron 204, pero con la puerta de 100 y la de cierre en 24 el rincón
+  // daría 80 cm, que no se fabrica. La cabina se ensancha hasta 5 cm para que
+  // salga de catálogo, y esos centímetros se los come el resto de la tira.
+  revisar('se ensancha a 209 para que el rincón sea de catálogo',
+    acc?.anchoCm === 209, `${acc?.anchoCm}`)
   const f = frenteAccesible(acc, c)
-  // El rincón va en DOS piezas: juntarlas pediría una sola de 79 y la medida
-  // de catálogo que le sigue por debajo es la de 70, o sea 9 cm perdidos. Se
-  // parten entonces en la lateral de 19 y un relleno de 60.
-  revisar('la lateral es de 19', f.pilastra === 19, `${f.pilastra}`)
+  // Y así el rincón es UNA sola pilastra de 85, que es como lo dibuja la hoja
+  // de LEEDER: 85 + 100 + 24.
+  revisar('el rincón es una sola pilastra de 85',
+    f.pilastra === 85 && f.frente === 0 && f.juntada, `${f.pilastra}`)
   revisar('la puerta es de 100', f.puerta === 100, `${f.puerta}`)
   // La del rincón nunca baja de 24 (Dayanna, 8-dic-2026): es contra ella que
   // cierra la puerta y una más angosta no sostiene la cerradura.
   revisar('la de cierre no baja de 24', f.cierre === 24, `${f.cierre}`)
-  revisar('el relleno va aparte', f.frente === 60 && !f.juntada, `${f.frente}`)
   const suma3 = f.pilastra + f.frente + f.puerta + f.cierre
-  revisar('las cuatro cubren el ancho, salvo lo que toma el perfil',
+  revisar('las tres cubren el ancho de la cabina',
     suma3 <= acc!.anchoCm && acc!.anchoCm - suma3 <= OBRA_TOLERANCIA_CM,
     `${suma3} de ${acc!.anchoCm}`)
   // Una puerta NUNCA cierra contra un panel: de los dos lados tiene pilastra.

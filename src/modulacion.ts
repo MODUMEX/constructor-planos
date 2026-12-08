@@ -709,6 +709,18 @@ export const OBRA_TOLERANCIA_CM = 3
 export const CIERRE_MR_MINIMO_CM = 24
 
 /**
+ * Cuánto puede ensancharse la cabina accesible para que el rincón del frente
+ * salga de UNA sola pilastra de catálogo. Lo eligió Dayanna el 8-dic-2026:
+ * *"publica con el tope en 5cm"*.
+ *
+ * Cinco alcanza para cualquier rincón hasta 60 —el catálogo va de 5 en 5— y
+ * también para el salto de 80 a 85, que es el de la cabina de 204. Lo que se
+ * gana de ancho sale del resto de la tira: los mingitorios o las cabinas
+ * vecinas, que es justo lo que ella pidió que cediera.
+ */
+export const CRECER_RINCON_MAX_CM = 5
+
+/**
  * Qué medida le toca a la pilastra LATERAL del frente de la accesible.
  *
  * NO se pregunta: la elige la modulación, igual que las de la tira. Se arranca
@@ -743,9 +755,15 @@ export function lateralesDelFrente(
  * panel divisor se corre y esos centímetros salen de los mingitorios o de las
  * cabinas vecinas.
  *
- * Se crece hasta OBRA_TOLERANCIA_CM y ni un milímetro más: pasado eso sería
+ * Se crece hasta CRECER_RINCON_MAX_CM y ni un milímetro más: pasado eso sería
  * robarle demasiado al resto de la tira, y el rincón se resuelve como siempre
  * —baja a la medida que le sigue por debajo, o va en dos piezas—.
+ *
+ * Y se crece solo cuando BAJAR no alcanza o sale más caro. Con 152 y puerta
+ * de 92 el rincón da 36: la de 35 pierde 1 cm y la de 40 pediría 4, así que
+ * ahí la cabina no se mueve —es el caso que ella misma cerró el 7-dic-2026,
+ * 24 + 92 + 35—. Con puerta de 100 el rincón da 28: bajar cuesta 4 cm, más de
+ * lo que se cubre en obra, y subir cuesta 2, así que se ensancha.
  *
  * Con la lateral elegida a mano no se mueve nada: ahí manda la medida pedida.
  */
@@ -766,7 +784,13 @@ export function crecerPorRincon(config: Config): number {
   const arriba = delModelo.filter((a) => a > necesita)
   if (!arriba.length) return 0
   const sube = Math.round((Math.min(...arriba) - necesita) * 10) / 10
-  return sube <= OBRA_TOLERANCIA_CM ? sube : 0
+  if (sube > CRECER_RINCON_MAX_CM) return 0
+  const abajo = delModelo.filter((a) => a < necesita)
+  const baja = abajo.length
+    ? Math.round((necesita - Math.max(...abajo)) * 10) / 10
+    : Number.POSITIVE_INFINITY
+  if (baja <= OBRA_TOLERANCIA_CM && baja <= sube) return 0
+  return sube
 }
 
 /**

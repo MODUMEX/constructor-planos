@@ -107,9 +107,21 @@ console.log('— el rincón que no es de catálogo ensancha la cabina, en vez de
   const f = frenteAccesible(cab(154, 100), config)
   ok(f.pilastra === 30 && f.frente === 0 && f.cierre === 24,
     `  con el rincón de UNA pieza: ${f.pilastra} + ${f.puerta} + ${f.cierre}`)
-  // y no se estira más de la cuenta: un rincón que pide 5 cm se queda como está
+  // El tope son 5 cm (Dayanna, 8-dic-2026), así que la de 204 también se mueve:
+  // su rincón daría 80 y sale de una sola de 85, como la dibuja la hoja de LEEDER.
   const c204 = cfg({ anchoAccesibleCm: 204, puertaAccesibleCm: 100 })
-  ok(crecerPorRincon(c204) === 0, 'un rincón que pediría 5 cm no mueve la cabina')
+  ok(crecerPorRincon(c204) === 5, `204 con puerta de 100 crece ${crecerPorRincon(c204)} cm`)
+  ok(frenteAccesible(cab(209, 100), c204).pilastra === 85,
+    '  y el rincón sale de una sola de 85')
+  // Tampoco se mueve cuando BAJAR a catálogo sale más barato: con puerta de 92
+  // el rincón da 36, la de 35 pierde 1 cm y la de 40 pediría 4. Es el caso que
+  // ella cerró el 7-dic-2026: 24 + 92 + 35.
+  const c92 = cfg({ anchoAccesibleCm: 152, puertaAccesibleCm: 92 })
+  ok(crecerPorRincon(c92) === 0, 'si bajar cuesta menos que subir, la cabina no se mueve')
+  ok(frenteAccesible(cab(152, 92), c92).pilastra === 35, '  y el rincón sigue siendo la de 35')
+  // y no se estira más de la cuenta: un rincón de 62 pediría 8 cm hasta la de 70
+  const c186 = cfg({ anchoAccesibleCm: 186, puertaAccesibleCm: 100 })
+  ok(crecerPorRincon(c186) === 0, 'un rincón que pediría más de 5 cm no mueve la cabina')
   // ni cuando la lateral se eligió a mano: ahí manda la medida pedida
   const aMano = cfg({ anchoAccesibleCm: 152, puertaAccesibleCm: 100, pilastraLateralMrCm: 10 })
   ok(crecerPorRincon(aMano) === 0, 'con la lateral elegida a mano tampoco se mueve')

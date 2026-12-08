@@ -62,15 +62,12 @@ for (const id of ['MR_PANEL_U', 'MR_PANEL_L', 'MR_PANEL_E'] as const) {
   revisar('los muros se intercambian', derecho.muroInicio === vuelta.muroFin && derecho.muroFin === vuelta.muroInicio)
 
   // El frente: la puerta va SIEMPRE pegada al panel que separa de la tira, y
-  // la de CIERRE —la del rincón, que nunca baja de 24— entre las dos. Con la
-  // puerta de 100 en una cabina de 204 el rincón lateral no se puede cortar
-  // de una sola pieza sin perder 10 cm, así que van las cuatro: la lateral,
-  // el relleno, la puerta y el cierre.
+  // la de CIERRE —la del rincón contra el panel, que nunca baja de 24— del
+  // otro lado. El rincón lateral sale de una sola pieza, así que son TRES.
   const ordenA = a.frente.map((p) => p.tipo).join('·')
   const ordenB = b.frente.map((p) => p.tipo).join('·')
-  revisar('derecha: lateral, relleno, puerta y cierre',
-    ordenA === 'pilastra·frente·puerta·cierre', ordenA)
-  revisar('invertida: se dan vuelta', ordenB === 'cierre·puerta·frente·pilastra', ordenB)
+  revisar('derecha: lateral, puerta y cierre', ordenA === 'pilastra·puerta·cierre', ordenA)
+  revisar('invertida: se dan vuelta', ordenB === 'cierre·puerta·pilastra', ordenB)
   // La de CIERRE es la que va contra el panel divisor: es contra ella que
   // cierra la puerta, porque una puerta nunca cierra contra un panel.
   revisar(
@@ -91,7 +88,7 @@ for (const id of ['MR_PANEL_U', 'MR_PANEL_L', 'MR_PANEL_E'] as const) {
   const sumaA = a.frente.reduce((s, p) => s + (p.hastaCm - p.desdeCm), 0)
   const sumaB = b.frente.reduce((s, p) => s + (p.hastaCm - p.desdeCm), 0)
   revisar(
-    'las cuatro cubren el ancho de la cabina',
+    'las tres cubren el ancho de la cabina',
     sumaA <= a.anchoCm && a.anchoCm - sumaA <= OBRA_TOLERANCIA_CM
       && sumaB <= b.anchoCm && b.anchoCm - sumaB <= OBRA_TOLERANCIA_CM,
     `${sumaA} y ${sumaB} de ${a.anchoCm}`,
