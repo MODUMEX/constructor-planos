@@ -573,6 +573,10 @@ export default function App() {
   // —se pedía la de 35 y salía la de 40— sin decir una palabra.
   const lateralCorregida = esVariacion && lateralPedida != null && lateralPedida > 0
     && frenteMr.pilastra !== lateralPedida
+  // la de cierre también se puede haber perdido: es la del rincón contra el panel
+  const cierrePedido = config.pilastraCierreMrCm
+  const cierreCorregido = esVariacion && cierrePedido != null && cierrePedido > 0
+    && frenteMr.cierre !== cierrePedido
   const frenteQueDaba = lateralCorregida
     ? Math.round((cabinaMr.anchoCm - frenteMr.puerta - lateralPedida
       - (config.pilastraCierreMrCm ?? lateralPedida)) * 10) / 10
@@ -2433,9 +2437,23 @@ export default function App() {
                   </details>
                 )}
 
-                {lateralCorregida && (
+                {(lateralCorregida || cierreCorregido) && (
                   <details className="aviso-caja">
-                    <summary><b>{ICONO_MR} La pilastra lateral del {CUBICULO_MR.toLowerCase()} se cambió sola</b></summary>
+                    <summary>
+                      <b>
+                        {ICONO_MR} {lateralCorregida
+                          ? `La pilastra lateral del ${CUBICULO_MR.toLowerCase()} se cambió sola`
+                          : `La pilastra de cierre del ${CUBICULO_MR.toLowerCase()} se cambió sola`}
+                      </b>
+                    </summary>
+                    {cierreCorregido && (
+                      <span>
+                        La de cierre —la del rincón contra el panel— se pidió de {cierrePedido} y el
+                        plano va con la de <b>{frenteMr.cierre}</b>: con la de {cierrePedido} no había
+                        lateral que cerrara el frente.
+                      </span>
+                    )}
+                    {lateralCorregida && (
                     <span>
                       {frenteQueDaba < 0 ? (
                         <>
@@ -2453,6 +2471,7 @@ export default function App() {
                       necesitás la de {lateralPedida}, cambiale la medida a la pilastra de cierre —el
                       menú de cada una te dice con cuál entra—, agrandá el cubículo o achicá la puerta.
                     </span>
+                    )}
                   </details>
                 )}
 

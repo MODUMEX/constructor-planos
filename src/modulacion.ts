@@ -773,10 +773,28 @@ export function frenteAccesible(
   // Una lateral elegida a mano que no cierra no se respeta: se vuelve a las
   // que sí y la pantalla avisa del cambio.
   let forzada = aMano
-  if (!entra(pilastra, cierre) && entra(automatica, automatica)) {
-    pilastra = automatica
-    cierre = automatica
-    forzada = false
+  if (!entra(pilastra, cierre)) {
+    // Pero la de CIERRE elegida a mano no se tira a la basura. Si hay alguna
+    // lateral que cierre justo contra ella, se cambia SOLO la lateral: antes
+    // se volvía a las dos que elige la modulación y una de cierre de 24 —la
+    // que pide el rincón contra el panel— se perdía sin que se notara, porque
+    // la modulación arranca con la de 19.
+    const cierreAMano = pedidaCierre != null && pedidaCierre > 0
+    const cierran = cierreAMano
+      ? anchosPilastra(config.modelo).filter((p) => {
+          const s = sobra(p, cierre)
+          return s >= 0 && s <= OBRA_TOLERANCIA_CM
+        })
+      : []
+    if (cierran.length) {
+      // la más cercana a la que se pidió, que es lo que menos sorprende
+      const queria = aMano ? pedida : automatica
+      pilastra = cierran.reduce((m, p) => (Math.abs(p - queria) < Math.abs(m - queria) ? p : m))
+    } else if (entra(automatica, automatica)) {
+      pilastra = automatica
+      cierre = automatica
+      forzada = false
+    }
   }
 
   // DOS PILASTRAS PEGADAS NO EXISTEN. Lo que sobra del frente es relleno, no

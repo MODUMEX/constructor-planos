@@ -235,5 +235,30 @@ console.log('— pero la que deja un frente que no es pieza se descarta Y SE AVI
   ok(152 - 92 - 35 - 19 < Math.min(...ANCHOS_PILASTRA), '  porque el frente quedaba de 6 cm')
 }
 
+console.log('')
+console.log('— la pilastra de CIERRE elegida a mano no se pierde nunca')
+{
+  // Dayanna, 8-dic-2026: *"en la esquina no puede ir la de 19, tiene que ir
+  // la de 24"*. El rincón contra el panel se pone a mano en 24, y si la
+  // lateral que se eligió no cierra con ella, lo que se cambia es la LATERAL:
+  // antes se volvía a las dos que elige la modulación —que arranca con la de
+  // 19— y la de 24 se perdía callada.
+  for (const lat of [10, 15, 19, 24, 30, 35, 40, 45]) {
+    const c = cab(152, 92)
+    const config = cfg({
+      anchoAccesibleCm: 152, puertaAccesibleCm: 92,
+      pilastraLateralMrCm: lat, pilastraCierreMrCm: 24,
+    })
+    const f = frenteAccesible(c, config)
+    ok(f.cierre === 24, `lateral ${lat} → el cierre sigue siendo ${f.cierre}`)
+    ok(f.pilastra + f.frente + f.puerta + f.cierre <= 152, '  sin pasarse de la cabina')
+  }
+  // y con el cierre en 24 la modulación sola da la suma que ella hace a mano
+  const config = cfg({ anchoAccesibleCm: 152, puertaAccesibleCm: 92, pilastraCierreMrCm: 24 })
+  const f = frenteAccesible(cab(152, 92), config)
+  ok(f.cierre === 24 && f.puerta === 92 && f.pilastra === 35 && f.frente === 0,
+    `sin elegir lateral: ${f.cierre} + ${f.puerta} + ${f.pilastra} = ${f.cierre + f.puerta + f.pilastra}`)
+}
+
 console.log(mal === 0 ? '\nTodo cuadra.' : `\n${mal} caso(s) mal.`)
 process.exit(mal === 0 ? 0 : 1)
