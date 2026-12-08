@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Cabina, Config, Pais, Soporte, Tramo } from '../types'
 import { alturasDeConfig, anchosPanelFabrica, anchosPilastra, anchosPuerta, COSTILLA_MINIMA_CM, COSTILLA_TOLERANCIA_CM, esVariacionPanel, familiaDelFrente, ICONO_MR, medidasDeFrente, PIEZA_PIDE_COSTILLA_CM, puertasPosibles, tipologia } from '../catalog'
-import { anchoTotal, anchoTrasArrastre, arrancaElCuartoPmr, CIERRE_MR_MINIMO_CM, esEspacioLibre, minimoDe, nuevaCabina, OBRA_TOLERANCIA_CM, piezasParaAncho, type PlanDeAncho, profundidadAccesible, puertaSugerida, snap, cierraConMingitorio, ladosDeCabina, lugaresDe, mamparaEn } from '../modulacion'
+import { anchoAccesibleDe, anchoTotal, anchoTrasArrastre, arrancaElCuartoPmr, CIERRE_MR_MINIMO_CM, esEspacioLibre, frenteAccesible, minimoDe, nuevaCabina, piezasParaAncho, type PlanDeAncho, profundidadAccesible, puertaSugerida, snap, cierraConMingitorio, ladosDeCabina, lugaresDe, mamparaEn } from '../modulacion'
 import { anchosPilastraEn, medidaCercana, PILASTRA_MINIMA_CM, pilastrasDePunta, PUERTA_ACCESIBLE_MIN } from '../modulador'
 import { Grupo, Item, Menu, Raya } from './Menu'
 import {
@@ -1819,18 +1819,16 @@ export default function EditorPlano({
          *
          * El frente de la cabina es pilastra + puerta + cierre y lo que sobra
          * es la pieza del frente, así que el tope es lo que queda después de
-         * la puerta y de la otra pilastra. Si la de cierre todavía no se
-         * eligió sale igual que la lateral, o sea que mover una mueve las dos
-         * y el tope se parte a la mitad.
+         * la puerta y de la otra pilastra. Las dos son medidas aparte: la de
+         * cierre tiene su propio mínimo y no se mueve con la lateral.
          */
         const anchoDe = (tipo: 'pilastra' | 'cierre' | 'puerta') => {
           const p = cuarto?.frente.find((x) => x.tipo === tipo)
           return p ? p.hastaCm - p.desdeCm : 0
         }
-        const vanAJuntas = menu.cual === 'lateral' && config.pilastraCierreMrCm == null
         const libre = (cuarto?.anchoCm ?? 0) - anchoDe('puerta')
         const otra = anchoDe(menu.cual === 'lateral' ? 'cierre' : 'pilastra')
-        const tope = Math.round((vanAJuntas ? libre / 2 : libre - otra) * 10) / 10
+        const tope = Math.round((libre - otra) * 10) / 10
         // La de CIERRE es la del rincón contra el panel y no baja de 24: esas
         // medidas ni se ofrecen, ni se proponen para la otra pilastra.
         const delModelo = anchosPilastra(config.modelo).filter((a) => a <= 60)
@@ -1840,34 +1838,59 @@ export default function EditorPlano({
         const medidasOtra = menu.cual === 'lateral'
           ? delModelo.filter((a) => a >= CIERRE_MR_MINIMO_CM)
           : delModelo
-        const minimaPl = Math.min(...anchosPilastra(config.modelo))
         /** lo que le quedaría a la pieza del FRENTE eligiendo esta medida */
-        const sobraCon = (a: number, conLaOtra = otra) =>
-          Math.round((libre - (vanAJuntas ? a : conLaOtra) - a) * 10) / 10
-        /**
-         * Con esta medida el frente CIERRA: o queda una pieza que se puede
-         * fabricar, o cierra justo contra la puerta y lo poco que falte se
-         * cubre en obra. En el medio no cierra —un frente de 6 cm no es
-         * pieza—, y elegir una de ésas no hacía nada: el plano volvía a la
-         * que elige la modulación sin decir por qué.
-         */
-        const cierra = (a: number) => {
-          const sobra = sobraCon(a)
-          return sobra >= minimaPl || (sobra >= 0 && sobra <= OBRA_TOLERANCIA_CM)
+        const sobraCon = (a: number) => Math.round((libre - otra - a) * 10) / 10
+        /** la cabina accesible, para preguntarle a la modulación qué sale */
+        const acc = tramos.flatMap((tr) => tr.cabinas).find((c) => c.tipo === 'accesible')
+        const conMedida = (a: number, laOtra?: number): Config => {
+          const c = { ...config }
+          if (menu.cual === 'lateral') {
+            c.pilastraLateralMrCm = a
+            if (laOtra != null) c.pilastraCierreMrCm = laOtra
+          } else {
+            c.pilastraCierreMrCm = a
+            if (laOtra != null) c.pilastraLateralMrCm = laOtra
+          }
+          return c
         }
+        /**
+         * Qué sale DE VERDAD al elegir esta medida.
+         *
+         * Acá no se repiten las reglas del frente: se le pregunta a la misma
+         * función que lo arma, sobre la cabina como quedaría —elegir una
+         * medida puede ensancharla, ver `crecerPorRincon`—. Así el menú no
+         * puede ofrecer una medida que la modulación después cambia: se
+         * elegía la de 24 en un cubículo de 152 con puerta de 92 y el rincón
+         * salía de 24 + 12, dos pilastras canto con canto que se cortan de
+         * una sola (Dayanna, 8-dic-2026).
+         */
+        const saleCon = (a: number, laOtra?: number) => {
+          if (!acc) return null
+          const c = conMedida(a, laOtra)
+          const crece = Math.round((anchoAccesibleDe(c) - anchoAccesibleDe(config)) * 10) / 10
+          const anchoCm = Math.round(((cuarto?.anchoCm ?? acc.anchoCm) + crece) * 10) / 10
+          return { ...frenteAccesible({ ...acc, anchoCm }, c), anchoCm, crece }
+        }
+        /** la medida que de verdad sale al elegir ésta */
+        const laQueSale = (a: number) => {
+          const f = saleCon(a)
+          return f ? (menu.cual === 'lateral' ? f.pilastra : f.cierre) : a
+        }
+        /**
+         * Con esta medida el frente CIERRA: la pieza que sale ES la elegida.
+         * Si la modulación la cambia, elegirla no hace nada —y eso es lo que
+         * pasaba: el plano volvía a la suya sin decir por qué—.
+         */
+        const cierra = (a: number) => laQueSale(a) === a
         /** con qué medida de la OTRA pilastra sí entraría ésta */
         const conQueOtra = (a: number) => {
-          if (vanAJuntas) return null
           const sirven = medidasOtra.filter((c) => {
-            const sobra = sobraCon(a, c)
-            return sobra >= minimaPl || (sobra >= 0 && sobra <= OBRA_TOLERANCIA_CM)
+            const f = saleCon(a, c)
+            return !!f && (menu.cual === 'lateral' ? f.pilastra : f.cierre) === a
           })
           if (!sirven.length) return null
-          // primero las que cierran de una sola pieza; entre ésas, la que
-          // menos mueve la que ya está puesta
-          const justas = sirven.filter((c) => sobraCon(a, c) <= OBRA_TOLERANCIA_CM)
-          const lista = justas.length ? justas : sirven
-          return lista.reduce((m, c) => (Math.abs(c - otra) < Math.abs(m - otra) ? c : m))
+          // la que menos mueve la que ya está puesta
+          return sirven.reduce((m, c) => (Math.abs(c - otra) < Math.abs(m - otra) ? c : m))
         }
         return (
           <Menu
@@ -1884,14 +1907,23 @@ export default function EditorPlano({
                   className={pedida === a ? 'on' : ''}
                   disabled={!cierra(a) && a !== actual}
                   title={(() => {
-                    if (cierra(a) || a === actual) return `Pilastra de ${a} cm`
+                    if (cierra(a) || a === actual) {
+                      const f = saleCon(a)
+                      const mas = !f || f.crece === 0 ? ''
+                        : f.crece > 0
+                          ? `: la cabina pasa a ${f.anchoCm} cm y esos ${f.crece} salen del resto de la tira`
+                          : `: la cabina vuelve a ${f.anchoCm} cm`
+                      return `Pilastra de ${a} cm` + mas
+                    }
                     const sobra = sobraCon(a)
-                    if (sobra < 0) return `${a} cm no entra: en el frente caben ${tope} cm`
                     const otraQueSirve = conQueOtra(a)
                     const laOtra = menu.cual === 'lateral' ? 'la de cierre' : 'la lateral'
-                    return `Con la de ${a} el frente queda de ${sobra} cm y la pieza más angosta es de`
-                      + ` ${minimaPl}`
-                      + (otraQueSirve ? `. Poné ${laOtra} en ${otraQueSirve} y sí entra.` : '.')
+                    const salida = sobra < 0
+                      ? `${a} cm no entra: en el frente caben ${tope} cm`
+                      : `Con la de ${a} el rincón sale de ${laQueSale(a)}: las dos piezas que`
+                        + ` quedarían se cortan de una sola, que dos pilastras no se arman canto`
+                        + ` con canto`
+                    return salida + (otraQueSirve ? `. Poné ${laOtra} en ${otraQueSirve} y sí sale la de ${a}.` : '.')
                   })()}
                   onClick={() => { onLateralMr(menu.cual, a); cerrar() }}
                   type="button"
@@ -1908,9 +1940,9 @@ export default function EditorPlano({
               </div>
             )}
             <div className="nota-menu">
-              La diferencia se la lleva la pieza del FRENTE: la puerta y el ancho de la cabina no se
-              mueven. Las medidas apagadas dejan un frente que no se fabrica; pasá el mouse por
-              encima y te dice con qué otra sí entran.{menu.cual === 'cierre'
+              La diferencia se la lleva la pieza del FRENTE, y si falta poco la cabina se ensancha
+              hasta 5 cm a costa del resto de la tira. Las medidas apagadas no salen así: el rincón
+              se cortaría de una sola pieza. Pasá el mouse por encima y te dice cuál sale.{menu.cual === 'cierre'
                 ? ` La de cierre es la del rincón contra el panel: no baja de ${CIERRE_MR_MINIMO_CM} cm.`
                 : ''}
             </div>

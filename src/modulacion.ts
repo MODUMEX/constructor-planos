@@ -765,12 +765,13 @@ export function lateralesDelFrente(
  * 24 + 92 + 35—. Con puerta de 100 el rincón da 28: bajar cuesta 4 cm, más de
  * lo que se cubre en obra, y subir cuesta 2, así que se ensancha.
  *
- * Con la lateral elegida a mano no se mueve nada: ahí manda la medida pedida.
+ * Con la lateral elegida a mano la cabina también se corre, y ahí manda la
+ * medida pedida: se ensancha lo justo para que esa pilastra cierre el rincón
+ * ella sola. Sin esto, elegir una medida a mano apagaba el ensanche y el
+ * rincón volvía a partirse en dos.
  */
 export function crecerPorRincon(config: Config): number {
   if (!esVariacionPanel(config.tipologia)) return 0
-  const pedida = config.pilastraLateralMrCm
-  if (pedida != null && pedida > 0) return 0
   const puerta = Math.max(0, config.puertaAccesibleCm || 100)
   const pedidoCierre = config.pilastraCierreMrCm
   const cierre = Math.max(
@@ -779,6 +780,14 @@ export function crecerPorRincon(config: Config): number {
   )
   const necesita = Math.round((config.anchoAccesibleCm - puerta - cierre) * 10) / 10
   if (necesita <= 0) return 0
+  // La elegida a mano manda: la cabina se corre lo justo para que esa pilastra
+  // cierre el rincón ella sola. Si lo que falta se pasa del tope no se mueve
+  // nada, y el rincón se resuelve con lo que haya.
+  const pedida = config.pilastraLateralMrCm
+  if (pedida != null && pedida > 0) {
+    const falta = Math.round((pedida - necesita) * 10) / 10
+    return falta > 0 && falta <= CRECER_RINCON_MAX_CM ? falta : 0
+  }
   const delModelo = anchosPilastra(config.modelo)
   if (delModelo.includes(necesita)) return 0
   const arriba = delModelo.filter((a) => a > necesita)
@@ -888,13 +897,15 @@ export function frenteAccesible(
   // frente que cortar, el rincón es ella sola y lo poco que falte va a obra.
   // Sin esto el despiece sacaba una pilastra de 1 cm.
   if (forzada && frente > 0 && frente < minima) frente = 0
-  // La lateral ELEGIDA A MANO no se junta con el relleno. Juntarlas la
-  // cambiaba —se pedía una de 30 y salía una de 40, porque el relleno se le
-  // sumaba entero— y desde el plano no había forma de pedir la de 30: con
-  // puerta y cierre fijos, el rincón daba siempre la misma pieza, eligiera lo
-  // que eligiera. Elegida a mano, el rincón queda en DOS piezas canto con
-  // canto, que es lo que amarra la costilla del sándwich (ver
-  // `rinconEnSandwich`).
+  // Se juntan SIEMPRE que la suma dé una pieza de catálogo, la lateral la haya
+  // elegido la modulación o el vendedor. Antes la elegida a mano se dejaba
+  // aparte, y así es como volvían a salir las dos pilastras canto con canto:
+  // una lateral de 24 sobre un cubículo de 152 con puerta de 92 dejaba un
+  // relleno de 12, y en el plano se veían las dos (Dayanna, 8-dic-2026:
+  // *"salen 2 pl cuando debe haber solo 1"*). Lo que se elige a mano se
+  // respeta por el otro lado: la cabina se ensancha para que esa medida cierre
+  // el rincón ella sola (ver `crecerPorRincon`), y si no alcanza, el menú del
+  // plano apaga la medida y dice cuál va a salir.
   //
   // Y solo se juntan si al bajar la suma a catálogo no se pierde más de lo que
   // se cubre en obra. Con la de cierre en 24, un cubículo de 204 con puerta de
@@ -902,7 +913,7 @@ export function frenteAccesible(
   // hueco de 10 cm. Ahí el rincón va en dos piezas, con su costilla.
   const sumaRincon = Math.round((pilastra + frente) * 10) / 10
   const juntas = delModelo.filter((a) => a <= sumaRincon)
-  if (!forzada && frente > 0 && familiaDelFrente(frente, config.modelo) === 'PL'
+  if (frente > 0 && familiaDelFrente(frente, config.modelo) === 'PL'
       && pilastra + frente <= topePilastra
       && juntas.length > 0 && sumaRincon - Math.max(...juntas) <= OBRA_TOLERANCIA_CM) {
     const suma = sumaRincon

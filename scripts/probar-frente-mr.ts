@@ -66,34 +66,52 @@ console.log('— pero no se juntan si al bajar la suma a catálogo se pierde med
 }
 
 console.log('')
-console.log('— la lateral puesta a mano MANDA: sale la medida que se eligió')
+console.log('— la lateral a mano manda, mientras no deje dos pilastras que son UNA')
 {
-  // El caso que trajo Dayanna (7-dic-2026): cabina de 152 con puerta de 100 y
-  // cierre de 12. Elegía una lateral de 30 y el plano le seguía mostrando la
-  // de 40, porque el relleno se le sumaba entero a la lateral: con la puerta
-  // y el cierre fijos, el rincón daba SIEMPRE la misma pieza, eligiera lo que
-  // eligiera. Ahora la medida elegida se respeta y el sobrante es la pieza
-  // del frente.
+  // El caso que trajo Dayanna (7-dic-2026): elegía una lateral de 30 y el plano
+  // le seguía mostrando otra medida. Lo que se elige se respeta, pero por el
+  // lado que no rompe la regla de siempre: la cabina se ensancha hasta 5 cm
+  // para que esa pilastra cierre el rincón ella sola.
+  //
+  // Un cubículo de 170 con puerta de 100 y cierre de 24 deja un rincón de 46.
+  // La de 50 lo cierra ensanchando la cabina a 174.
+  const config = cfg({
+    anchoAccesibleCm: 170, puertaAccesibleCm: 100,
+    pilastraLateralMrCm: 50, pilastraCierreMrCm: 24,
+  })
+  ok(crecerPorRincon(config) === 4, `pedida 50 → la cabina crece ${crecerPorRincon(config)} cm`)
+  const f = frenteAccesible(cab(anchoAccesibleDe(config), 100), config)
+  ok(f.pilastra === 50 && f.frente === 0, `  y el rincón es ella sola: ${f.pilastra} + ${f.frente}`)
+  // La de 45 cierra sin mover nada: deja 1 cm, que se cubre en obra.
+  const c45 = cfg({
+    anchoAccesibleCm: 170, puertaAccesibleCm: 100,
+    pilastraLateralMrCm: 45, pilastraCierreMrCm: 24,
+  })
+  const f45 = frenteAccesible(cab(170, 100), c45)
+  ok(f45.pilastra === 45 && f45.frente === 0, `pedida 45 → ${f45.pilastra}, sin mover la cabina`)
+  // Y las que dejarían un relleno que se corta junto con ellas NO salen: dos
+  // pilastras canto con canto no se arman cuando entre las dos son una sola
+  // pieza de catálogo (Dayanna, 8-dic-2026).
   for (const pedida of [30, 24, 19, 15, 10]) {
-    const c = cab(170, 100)
-    const config = cfg({ anchoAccesibleCm: 170, pilastraLateralMrCm: pedida, pilastraCierreMrCm: 24 })
-    const f = frenteAccesible(c, config)
-    ok(f.pilastra === pedida, `pedida ${pedida} → lateral ${f.pilastra}`)
-    // el sobrante es la pieza del frente, bajada a medida de catálogo si la
-    // resta no caía en una: lo que falte se cubre en obra
-    const resta = 170 - 100 - pedida - 24
-    ok(f.frente <= resta && f.frente >= resta - 3,
-      `  y el sobrante es la pieza del frente: ${f.frente} (la resta da ${resta})`)
-    // o cae en el catálogo, o lo que se perdería al bajarla es más de lo que
-    // se cubre en obra: ahí la medida se respeta y es la pantalla la que avisa
-    const area = { id: 'a4', nombre: 'D', piso: '', config, tramos: [tramo(c)] } as unknown as Area
-    ok(ANCHOS_PILASTRA.includes(f.frente) || medidasQueNoExisten(area).length > 0,
-      `  y ${f.frente} es de catálogo, o la pantalla avisa: ${JSON.stringify(medidasQueNoExisten(area))}`)
-    ok(f.pilastra + f.puerta + f.cierre + f.frente <= 170,
-      '  sin mover la puerta ni el ancho de la cabina')
+    const cp = cfg({
+      anchoAccesibleCm: 170, puertaAccesibleCm: 100,
+      pilastraLateralMrCm: pedida, pilastraCierreMrCm: 24,
+    })
+    const fp = frenteAccesible(cab(170, 100), cp)
+    ok(fp.frente === 0 && fp.pilastra === 45,
+      `pedida ${pedida} → el rincón sale de UNA de ${fp.pilastra}`)
   }
+  // Donde el rincón NO puede ser una sola pieza, la medida elegida vale: un
+  // cubículo de 204 con puerta de 100 deja 80 y el catálogo salta de 70 a 85.
+  const c204 = cfg({
+    anchoAccesibleCm: 204, puertaAccesibleCm: 100,
+    pilastraLateralMrCm: 30, pilastraCierreMrCm: 24,
+  })
+  const f204 = frenteAccesible(cab(204, 100), c204)
+  ok(f204.pilastra === 30 && f204.frente === 50, `204 con la de 30 → ${f204.pilastra} + ${f204.frente}`)
+  const area = { id: 'a4', nombre: 'D', piso: '', config: c204, tramos: [tramo(cab(204, 100))] } as unknown as Area
+  ok(medidasQueNoExisten(area).length === 0, '  y el despiece no lleva medidas inventadas')
 }
-
 console.log('')
 console.log('— el rincón que no es de catálogo ensancha la cabina, en vez de partirse')
 {
@@ -236,33 +254,34 @@ console.log('— y el sándwich sale solo: la costilla va al plano y al despiece
 }
 
 console.log('')
-console.log('— el relleno del rincón también sale de medida de catálogo')
+console.log('— el rincón de la cabina de 152 sale de UNA pieza, se elija lo que se elija')
 {
-  // Dayanna, 8-dic-2026: cabina de 152 con puerta de 92, lateral de 10 y
-  // cierre de 24 elegidos a mano. La resta daba 26 y el plano mandaba una
-  // pilastra de 26, que no se fabrica.
-  for (const [lat, esperado] of [[10, 24], [12, 24], [15, 19], [17, 19], [19, 17], [24, 12]] as const) {
-    const c = cab(152, 92)
+  // La captura que mandó Dayanna el 8-dic-2026: con la lateral puesta a mano
+  // en 24, el plano sacaba PL 24 + PL 12 pegadas. *"Seguimos con el tema que
+  // salen 2 pl cuando debe haber solo 1"*. Las dos suman 36 y se cortan de una
+  // de 35, con 1 cm para cubrir en obra: 24 + 92 + 35 = 151, su propia cuenta.
+  for (const lat of [10, 12, 15, 17, 19, 24, 30, 35]) {
     const config = cfg({
       anchoAccesibleCm: 152, puertaAccesibleCm: 92,
       pilastraLateralMrCm: lat, pilastraCierreMrCm: 24,
     })
+    const c = cab(anchoAccesibleDe(config), 92)
     const f = frenteAccesible(c, config)
-    ok(f.frente === esperado, `lateral ${lat} → relleno de ${f.frente} (esperado ${esperado})`)
-    ok(ANCHOS_PILASTRA.includes(f.frente), `  y ${f.frente} es medida de catálogo`)
-    ok(f.pilastra + f.frente + f.puerta + f.cierre <= 152, '  sin pasarse de los 152 de la cabina')
+    ok(f.frente === 0 && f.pilastra === 35, `lateral ${lat} → rincón de UNA de ${f.pilastra}`)
     const area = { id: 'a3', nombre: 'C', piso: '', config, tramos: [tramo(c)] } as unknown as Area
     const inventadas = medidasQueNoExisten(area)
     ok(inventadas.length === 0, `  y el despiece no lleva medidas inventadas: ${JSON.stringify(inventadas)}`)
   }
-  // los centímetros que se pierden al bajar de medida no se callan
-  const config = cfg({
-    anchoAccesibleCm: 152, puertaAccesibleCm: 92, pilastraLateralMrCm: 10, pilastraCierreMrCm: 24,
+  // La de 40 sí sale, ensanchando la cabina a 156: es la otra forma de cerrar
+  // ese rincón de una sola pieza.
+  const c40 = cfg({
+    anchoAccesibleCm: 152, puertaAccesibleCm: 92,
+    pilastraLateralMrCm: 40, pilastraCierreMrCm: 24,
   })
-  const aviso = cuartoPmr(tramo(cab(152, 92)), config)?.aviso ?? ''
-  ok(aviso.includes('2 cm para cubrir en obra'), `el aviso dice cuánto queda para obra: "${aviso.slice(-95)}"`)
+  ok(anchoAccesibleDe(c40) === 156, `pedida 40 → la cabina pasa a ${anchoAccesibleDe(c40)}`)
+  const f40 = frenteAccesible(cab(156, 92), c40)
+  ok(f40.pilastra === 40 && f40.frente === 0, `  y el rincón es ella sola: ${f40.pilastra}`)
 }
-
 console.log('')
 console.log('— la lateral elegida a mano que CIERRA JUSTO sale como se pidió')
 {
