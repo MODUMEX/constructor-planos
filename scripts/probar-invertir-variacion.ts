@@ -11,7 +11,7 @@
  *
  *   npm run probar-invertir-variacion
  */
-import { anchoTotal, crearTramos, invertirTramo } from '../src/modulacion'
+import { OBRA_TOLERANCIA_CM, anchoTotal, crearTramos, invertirTramo } from '../src/modulacion'
 import { cuartoPmr } from '../src/geometria'
 import { piezasDeArea } from '../src/exportar/piezas'
 import type { Area, Config, TipologiaId, Tramo } from '../src/types'
@@ -61,13 +61,16 @@ for (const id of ['MR_PANEL_U', 'MR_PANEL_L', 'MR_PANEL_E'] as const) {
   revisar('la tira mide lo mismo', anchoTotal(derecho.cabinas) === anchoTotal(vuelta.cabinas))
   revisar('los muros se intercambian', derecho.muroInicio === vuelta.muroFin && derecho.muroFin === vuelta.muroInicio)
 
-  // El frente: la puerta va SIEMPRE pegada al panel que separa de la tira. El
-  // rincón sale de una sola pieza, así que son TRES y no cuatro: lo que antes
-  // era pilastra + relleno hoy se corta junto.
+  // El frente: la puerta va SIEMPRE pegada al panel que separa de la tira, y
+  // la de CIERRE —la del rincón, que nunca baja de 24— entre las dos. Con la
+  // puerta de 100 en una cabina de 204 el rincón lateral no se puede cortar
+  // de una sola pieza sin perder 10 cm, así que van las cuatro: la lateral,
+  // el relleno, la puerta y el cierre.
   const ordenA = a.frente.map((p) => p.tipo).join('·')
   const ordenB = b.frente.map((p) => p.tipo).join('·')
-  revisar('derecha: pilastra, puerta y cierre', ordenA === 'pilastra·puerta·cierre', ordenA)
-  revisar('invertida: se dan vuelta', ordenB === 'cierre·puerta·pilastra', ordenB)
+  revisar('derecha: lateral, relleno, puerta y cierre',
+    ordenA === 'pilastra·frente·puerta·cierre', ordenA)
+  revisar('invertida: se dan vuelta', ordenB === 'cierre·puerta·frente·pilastra', ordenB)
   // La de CIERRE es la que va contra el panel divisor: es contra ella que
   // cierra la puerta, porque una puerta nunca cierra contra un panel.
   revisar(
@@ -76,13 +79,23 @@ for (const id of ['MR_PANEL_U', 'MR_PANEL_L', 'MR_PANEL_E'] as const) {
       a.frente[a.frente.length - 1].hastaCm === a.hastaCm &&
       b.frente[0].tipo === 'cierre' && b.frente[0].desdeCm === b.desdeCm,
   )
+  // La luz que dejan las piezas va del lado del MURO, no del panel, y no se
+  // pasa de lo que el perfil de la pared puede tomar.
+  const luzA = Math.round((a.frente[0].desdeCm - a.desdeCm) * 10) / 10
+  const luzB = Math.round((b.hastaCm - b.frente[b.frente.length - 1].hastaCm) * 10) / 10
   revisar(
-    'y la pilastra lateral, contra el muro o el cierre',
-    a.frente[0].desdeCm === a.desdeCm && b.frente[b.frente.length - 1].hastaCm === b.hastaCm,
+    'y la lateral contra el muro, con la luz del perfil',
+    luzA >= 0 && luzA <= OBRA_TOLERANCIA_CM && luzB >= 0 && luzB <= OBRA_TOLERANCIA_CM,
+    `luz de ${luzA} y ${luzB} cm`,
   )
   const sumaA = a.frente.reduce((s, p) => s + (p.hastaCm - p.desdeCm), 0)
   const sumaB = b.frente.reduce((s, p) => s + (p.hastaCm - p.desdeCm), 0)
-  revisar('las tres suman el ancho de la cabina', sumaA === a.anchoCm && sumaB === b.anchoCm)
+  revisar(
+    'las cuatro cubren el ancho de la cabina',
+    sumaA <= a.anchoCm && a.anchoCm - sumaA <= OBRA_TOLERANCIA_CM
+      && sumaB <= b.anchoCm && b.anchoCm - sumaB <= OBRA_TOLERANCIA_CM,
+    `${sumaA} y ${sumaB} de ${a.anchoCm}`,
+  )
 
   // el panel hondo se va con ella
   revisar('el fondo de la accesible no cambia', a.profCm === b.profCm && a.profCm === 180)

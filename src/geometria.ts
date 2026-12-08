@@ -313,7 +313,18 @@ export function cuartoPmr(tramo: Tramo, config: Config): CuartoPmr | null {
       ? ([['cierre', f.cierre], ['puerta', f.puerta], ['frente', f.frente], ['pilastra', f.pilastra]] as const)
       : ([['pilastra', f.pilastra], ['frente', f.frente], ['puerta', f.puerta], ['cierre', f.cierre]] as const)
     const frente: PiezaFrenteMr[] = []
-    let u = desde
+    /**
+     * Lo que las piezas no llegan a cubrir se deja contra el MURO.
+     *
+     * Son hasta 3 cm, los que se pierden al bajar el relleno a una medida
+     * de catálogo, y es el perfil de la pared el que los toma. Contra el
+     * panel no puede quedar luz: es ahí donde cierra la puerta.
+     */
+    const sobrante = Math.max(
+      0,
+      Math.round((cab.anchoCm - f.pilastra - f.frente - f.puerta - f.cierre) * 10) / 10,
+    )
+    let u = alFin ? desde : desde + sobrante
     for (const [tipo, largo] of orden) {
       if (largo <= 0) continue
       frente.push({ tipo, desdeCm: u, hastaCm: u + largo })
@@ -336,8 +347,7 @@ export function cuartoPmr(tramo: Tramo, config: Config): CuartoPmr | null {
       panelCm: profA,
       aviso: avisoDelFrente(
       f.frente, cab.anchoCm, f.puerta, f.pilastra, config.modelo, f.juntada,
-      alturasDeConfig(config).panel, f.aMano,
-      Math.round((cab.anchoCm - f.pilastra - f.frente - f.puerta - f.cierre) * 10) / 10,
+      alturasDeConfig(config).panel, f.aMano, sobrante,
     ),
     }
   }
@@ -393,6 +403,15 @@ function avisoDelFrente(
 ): string | null {
   // frente 0 con la pieza juntada no es un problema: el rincón se cortó de una
   // sola pieza y el frente cierra igual
+  // Lo primero: que las cuatro piezas llenen la cabina. Un par de centímetros
+  // se cubren en obra, pero más que eso es una pieza que falta y no se puede
+  // mandar así.
+  if (sobranteCm > OBRA_TOLERANCIA_CM) {
+    const suman = Math.round((ancho - sobranteCm) * 10) / 10
+    return `Las piezas del frente suman ${suman} cm y la cabina accesible mide ${ancho}: quedan`
+      + ` ${sobranteCm} cm sin pieza. Con esta puerta no hay medidas de catálogo que cierren ese`
+      + ` ancho: cambiale el ancho a la cabina, la puerta, o las pilastras del frente.`
+  }
   if (juntada) return null
   if (frente <= 0) {
     // La lateral elegida a mano puede cerrar justo contra la puerta: ahí no

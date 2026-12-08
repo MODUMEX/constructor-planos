@@ -101,7 +101,8 @@ console.log('\n3 · una tira normal no avisa de nada')
 
 console.log('\n4 · el frente del cubículo de movilidad limitada también se mira')
 {
-  // 204 de ancho con puerta de 100 deja un frente de 66: pasa de 55
+  // 204 de ancho con puerta de 100: el rincón va en sándwich, lateral de 19
+  // canto con canto con un relleno de 60, y esa junta es la que pide costilla
   const c = cfg('MR_PANEL_U', {
     profundidadCm: 135, anchoAccesibleCm: 204, profundidadAccesibleCm: 180, puertaAccesibleCm: 100,
   })

@@ -12,8 +12,8 @@
  */
 import { ANCHOS_PILASTRA, claroAjustado } from '../src/catalog'
 import {
-  anchoAccesibleDe, crearTramos, frenteAccesible, lateralesDelFrente, pedidoDeModulacion,
-  profundidadAccesible, recesoDe,
+  OBRA_TOLERANCIA_CM, anchoAccesibleDe, crearTramos, frenteAccesible, lateralesDelFrente,
+  pedidoDeModulacion, profundidadAccesible, recesoDe,
 } from '../src/modulacion'
 import type { Config, TipologiaId } from '../src/types'
 
@@ -91,13 +91,19 @@ console.log('\n3 · el frente: pilastra lateral + frente + puerta + pilastra de 
   revisar('la accesible arranca la tira', acc?.tipo === 'accesible')
   revisar('y se planta en el ancho pedido', acc?.anchoCm === 204, `${acc?.anchoCm}`)
   const f = frenteAccesible(acc, c)
-  // El rincón se corta de una pieza: la lateral de 19 y el relleno de 66 salen
-  // juntos en una de 85.
-  revisar('la lateral se junta con el relleno: 85', f.pilastra === 85, `${f.pilastra}`)
+  // El rincón va en DOS piezas: juntarlas pediría una sola de 79 y la medida
+  // de catálogo que le sigue por debajo es la de 70, o sea 9 cm perdidos. Se
+  // parten entonces en la lateral de 19 y un relleno de 60.
+  revisar('la lateral es de 19', f.pilastra === 19, `${f.pilastra}`)
   revisar('la puerta es de 100', f.puerta === 100, `${f.puerta}`)
-  revisar('la pilastra de cierre es de 19', f.cierre === 19, `${f.cierre}`)
-  revisar('ya no queda frente aparte', f.frente === 0 && f.juntada, `${f.frente}`)
-  revisar('las tres suman el ancho', f.pilastra + f.puerta + f.cierre === acc!.anchoCm)
+  // La del rincón nunca baja de 24 (Dayanna, 8-dic-2026): es contra ella que
+  // cierra la puerta y una más angosta no sostiene la cerradura.
+  revisar('la de cierre no baja de 24', f.cierre === 24, `${f.cierre}`)
+  revisar('el relleno va aparte', f.frente === 60 && !f.juntada, `${f.frente}`)
+  const suma3 = f.pilastra + f.frente + f.puerta + f.cierre
+  revisar('las cuatro cubren el ancho, salvo lo que toma el perfil',
+    suma3 <= acc!.anchoCm && acc!.anchoCm - suma3 <= OBRA_TOLERANCIA_CM,
+    `${suma3} de ${acc!.anchoCm}`)
   // Una puerta NUNCA cierra contra un panel: de los dos lados tiene pilastra.
   revisar('la puerta tiene pilastra de los dos lados', f.pilastra > 0 && f.cierre > 0)
 }
@@ -105,7 +111,7 @@ console.log('\n3 · el frente: pilastra lateral + frente + puerta + pilastra de 
 console.log('\n3b · la lateral y la de cierre pueden medir distinto')
 {
   const c = cfg('MR_PANEL_U', {
-    puertaAccesibleCm: 100, pilastraLateralMrCm: 24, pilastraCierreMrCm: 10,
+    puertaAccesibleCm: 100, pilastraLateralMrCm: 24, pilastraCierreMrCm: 30,
   })
   const t = crearTramos('MR_PANEL_U', 500, 4, c, 'CR')[0]
   const acc = t.cabinas[0]
@@ -114,8 +120,8 @@ console.log('\n3b · la lateral y la de cierre pueden medir distinto')
   // 24 + 70 se sumaban y salía una de 90, o sea que la medida elegida no se
   // veía nunca. Ahora el sobrante es la pieza del frente.
   revisar('la lateral elegida sale como se pidió', f.pilastra === 24, String(f.pilastra))
-  revisar('y el relleno es la pieza del frente', f.frente === 70, String(f.frente))
-  revisar('la de cierre toma la suya', f.cierre === 10, String(f.cierre))
+  revisar('y el relleno es la pieza del frente', f.frente === 50, String(f.frente))
+  revisar('la de cierre toma la suya', f.cierre === 30, String(f.cierre))
   revisar('las dos en medida de catálogo', ANCHOS_PILASTRA.includes(f.pilastra) && ANCHOS_PILASTRA.includes(f.frente),
     `${f.pilastra} y ${f.frente}`)
   revisar('y cierran el ancho exacto', f.pilastra + f.frente + f.puerta + f.cierre === acc.anchoCm,
@@ -125,7 +131,7 @@ console.log('\n3b · la lateral y la de cierre pueden medir distinto')
   const soloLateral = cfg('MR_PANEL_U', { puertaAccesibleCm: 100, pilastraLateralMrCm: 30 })
   const t2 = crearTramos('MR_PANEL_U', 500, 4, soloLateral, 'CR')[0]
   const f2 = frenteAccesible(t2.cabinas[0], soloLateral)
-  revisar('sin elegirla, la de cierre copia a la lateral', f2.cierre === 30, String(f2.cierre))
+  revisar('sin elegirla, la de cierre sale de 24', f2.cierre === 24, String(f2.cierre))
   revisar('y la lateral sigue siendo la elegida', f2.pilastra === 30 && !f2.juntada, String(f2.pilastra))
 }
 
@@ -143,8 +149,8 @@ console.log('\n3c · las dos pilastras las elige la modulación, no se preguntan
   const c = cfg('MR_PANEL_U', { puertaAccesibleCm: 90, anchoAccesibleCm: 164 })
   const t = crearTramos('MR_PANEL_U', 449, 4, c)[0]
   const f = frenteAccesible(t.cabinas[0], c)
-  revisar('sin pedir nada, la de cierre sale de 19', f.cierre === 19, String(f.cierre))
-  revisar('y la lateral se junta con el relleno: 55', f.pilastra === 55 && f.juntada, String(f.pilastra))
+  revisar('sin pedir nada, la de cierre sale de 24', f.cierre === 24, String(f.cierre))
+  revisar('y la lateral se junta con el relleno: 50', f.pilastra === 50 && f.juntada, String(f.pilastra))
   revisar('las tres cierran los 164', f.pilastra + f.frente + f.puerta + f.cierre === 164,
     [f.pilastra, f.frente, f.puerta, f.cierre].join(' + '))
 }

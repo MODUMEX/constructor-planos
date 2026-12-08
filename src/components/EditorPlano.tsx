@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Cabina, Config, Pais, Soporte, Tramo } from '../types'
 import { alturasDeConfig, anchosPanelFabrica, anchosPilastra, anchosPuerta, COSTILLA_MINIMA_CM, COSTILLA_TOLERANCIA_CM, esVariacionPanel, familiaDelFrente, ICONO_MR, medidasDeFrente, PIEZA_PIDE_COSTILLA_CM, puertasPosibles, tipologia } from '../catalog'
-import { anchoTotal, anchoTrasArrastre, arrancaElCuartoPmr, esEspacioLibre, minimoDe, nuevaCabina, OBRA_TOLERANCIA_CM, piezasParaAncho, type PlanDeAncho, profundidadAccesible, puertaSugerida, snap, cierraConMingitorio, ladosDeCabina, lugaresDe, mamparaEn } from '../modulacion'
+import { anchoTotal, anchoTrasArrastre, arrancaElCuartoPmr, CIERRE_MR_MINIMO_CM, esEspacioLibre, minimoDe, nuevaCabina, OBRA_TOLERANCIA_CM, piezasParaAncho, type PlanDeAncho, profundidadAccesible, puertaSugerida, snap, cierraConMingitorio, ladosDeCabina, lugaresDe, mamparaEn } from '../modulacion'
 import { anchosPilastraEn, medidaCercana, PILASTRA_MINIMA_CM, pilastrasDePunta, PUERTA_ACCESIBLE_MIN } from '../modulador'
 import { Grupo, Item, Menu, Raya } from './Menu'
 import {
@@ -1831,7 +1831,15 @@ export default function EditorPlano({
         const libre = (cuarto?.anchoCm ?? 0) - anchoDe('puerta')
         const otra = anchoDe(menu.cual === 'lateral' ? 'cierre' : 'pilastra')
         const tope = Math.round((vanAJuntas ? libre / 2 : libre - otra) * 10) / 10
-        const medidas = anchosPilastra(config.modelo).filter((a) => a <= 60)
+        // La de CIERRE es la del rincón contra el panel y no baja de 24: esas
+        // medidas ni se ofrecen, ni se proponen para la otra pilastra.
+        const delModelo = anchosPilastra(config.modelo).filter((a) => a <= 60)
+        const medidas = menu.cual === 'cierre'
+          ? delModelo.filter((a) => a >= CIERRE_MR_MINIMO_CM)
+          : delModelo
+        const medidasOtra = menu.cual === 'lateral'
+          ? delModelo.filter((a) => a >= CIERRE_MR_MINIMO_CM)
+          : delModelo
         const minimaPl = Math.min(...anchosPilastra(config.modelo))
         /** lo que le quedaría a la pieza del FRENTE eligiendo esta medida */
         const sobraCon = (a: number, conLaOtra = otra) =>
@@ -1850,7 +1858,7 @@ export default function EditorPlano({
         /** con qué medida de la OTRA pilastra sí entraría ésta */
         const conQueOtra = (a: number) => {
           if (vanAJuntas) return null
-          const sirven = medidas.filter((c) => {
+          const sirven = medidasOtra.filter((c) => {
             const sobra = sobraCon(a, c)
             return sobra >= minimaPl || (sobra >= 0 && sobra <= OBRA_TOLERANCIA_CM)
           })
@@ -1902,7 +1910,9 @@ export default function EditorPlano({
             <div className="nota-menu">
               La diferencia se la lleva la pieza del FRENTE: la puerta y el ancho de la cabina no se
               mueven. Las medidas apagadas dejan un frente que no se fabrica; pasá el mouse por
-              encima y te dice con qué otra sí entran.
+              encima y te dice con qué otra sí entran.{menu.cual === 'cierre'
+                ? ` La de cierre es la del rincón contra el panel: no baja de ${CIERRE_MR_MINIMO_CM} cm.`
+                : ''}
             </div>
           </Menu>
         )

@@ -700,18 +700,32 @@ const FRENTE_MR_MIN_CM = 10
 export const OBRA_TOLERANCIA_CM = 3
 
 /**
- * Qué medida les toca a las dos pilastras del frente de la accesible.
+ * Lo menos que puede medir la pilastra de CIERRE del frente.
  *
- * NO se preguntan: las elige la modulación, igual que las de la tira. Se
- * arranca con las 19 de la hoja de LEEDER y solo se bajan cuando con esas la
- * pieza del frente quedaría demasiado angosta o no entraría. Si después no
- * calza, se cambian sobre el plano con clic derecho.
+ * Es la del rincón contra el panel que separa del resto de la tira, y ahí no
+ * entra una de 19: tiene que ser de 24 para arriba. La LATERAL, la que va
+ * contra el muro, sí puede bajar cuando el ancho lo pide.
  */
-export function lateralesDelFrente(anchoCm: number, puertaCm: number): number {
-  const resto = anchoCm - puertaCm
-  for (const minimo of [FRENTE_MR_MIN_CM, 0.1]) {
+export const CIERRE_MR_MINIMO_CM = 24
+
+/**
+ * Qué medida le toca a la pilastra LATERAL del frente de la accesible.
+ *
+ * NO se pregunta: la elige la modulación, igual que las de la tira. Se arranca
+ * con la de 19 de la hoja de LEEDER y solo se baja cuando con ésa la pieza del
+ * frente quedaría demasiado angosta o no entraría. Si después no calza, se
+ * cambia sobre el plano con clic derecho.
+ *
+ * Se mide contra la de CIERRE, que es una medida aparte y no baja de
+ * CIERRE_MR_MINIMO_CM.
+ */
+export function lateralesDelFrente(
+  anchoCm: number, puertaCm: number, cierreCm = CIERRE_MR_MINIMO_CM,
+): number {
+  const resto = anchoCm - puertaCm - cierreCm
+  for (const minimo of [FRENTE_MR_MIN_CM, 0]) {
     for (const p of LATERALES_MR) {
-      if (resto - 2 * p >= minimo) return p
+      if (resto - p >= minimo) return p
     }
   }
   return Math.min(...LATERALES_MR)
@@ -737,20 +751,23 @@ export function frenteAccesible(
   config: Config,
 ): { pilastra: number; frente: number; puerta: number; cierre: number; juntada: boolean; aMano: boolean } {
   const puerta = Math.max(0, cabina.puerta.anchoCm || config.puertaAccesibleCm || 100)
+  // Una puerta NUNCA cierra contra un panel: cierra contra una pilastra. Así
+  // que del lado del panel divisor va otra lateral, la de CIERRE, y la puerta
+  // queda entre las dos. Sin ella, la hoja topaba contra el canto del panel.
+  //
+  // Ésa es la del rincón, y nunca baja de 24: se elige aparte y es lo primero
+  // que se planta, porque la lateral se mide contra ella.
+  const pedidaCierre = config.pilastraCierreMrCm
+  const cierre = Math.max(
+    pedidaCierre != null && pedidaCierre > 0 ? pedidaCierre : 0,
+    CIERRE_MR_MINIMO_CM,
+  )
   // La medida que salga de la modulación, salvo que el vendedor la haya
   // cambiado a mano sobre el plano.
-  const automatica = lateralesDelFrente(cabina.anchoCm, puerta)
+  const automatica = lateralesDelFrente(cabina.anchoCm, puerta, cierre)
   const pedida = config.pilastraLateralMrCm
   const aMano = pedida != null && pedida > 0
   let pilastra = aMano ? pedida : automatica
-  // Una puerta NUNCA cierra contra un panel: cierra contra una pilastra. Así
-  // que del lado del panel divisor va otra lateral, la de cierre, y la puerta
-  // queda entre las dos. Sin ella, la hoja topaba contra el canto del panel.
-  //
-  // No tienen por qué medir lo mismo: la de cierre se elige aparte y, si no se
-  // eligió, sale igual que la lateral.
-  const pedidaCierre = config.pilastraCierreMrCm
-  let cierre = pedidaCierre != null && pedidaCierre > 0 ? pedidaCierre : pilastra
   const sobra = (p: number, c: number) => Math.round((cabina.anchoCm - puerta - p - c) * 10) / 10
   const minima = Math.min(...ANCHOS_PILASTRA)
   /**
@@ -770,29 +787,22 @@ export function frenteAccesible(
     const s = sobra(p, c)
     return s >= minima || (s >= 0 && s <= OBRA_TOLERANCIA_CM)
   }
-  // Una lateral elegida a mano que no cierra no se respeta: se vuelve a las
-  // que sí y la pantalla avisa del cambio.
+  // Una lateral que no cierra no se usa. La de CIERRE no se toca —es la del
+  // rincón y no baja de 24—, así que lo único que se puede mover es la
+  // LATERAL: se busca la que cierre justo contra ella, la más cercana a la
+  // que se quería. Si ninguna cierra se deja la de la modulación y la
+  // pantalla lo dice, en vez de inventar una medida.
   let forzada = aMano
   if (!entra(pilastra, cierre)) {
-    // Pero la de CIERRE elegida a mano no se tira a la basura. Si hay alguna
-    // lateral que cierre justo contra ella, se cambia SOLO la lateral: antes
-    // se volvía a las dos que elige la modulación y una de cierre de 24 —la
-    // que pide el rincón contra el panel— se perdía sin que se notara, porque
-    // la modulación arranca con la de 19.
-    const cierreAMano = pedidaCierre != null && pedidaCierre > 0
-    const cierran = cierreAMano
-      ? anchosPilastra(config.modelo).filter((p) => {
-          const s = sobra(p, cierre)
-          return s >= 0 && s <= OBRA_TOLERANCIA_CM
-        })
-      : []
+    const cierran = anchosPilastra(config.modelo).filter((p) => {
+      const s = sobra(p, cierre)
+      return s >= 0 && s <= OBRA_TOLERANCIA_CM
+    })
+    const queria = aMano ? (pedida as number) : automatica
     if (cierran.length) {
-      // la más cercana a la que se pidió, que es lo que menos sorprende
-      const queria = aMano ? pedida : automatica
       pilastra = cierran.reduce((m, p) => (Math.abs(p - queria) < Math.abs(m - queria) ? p : m))
-    } else if (entra(automatica, automatica)) {
+    } else {
       pilastra = automatica
-      cierre = automatica
       forzada = false
     }
   }
@@ -823,9 +833,17 @@ export function frenteAccesible(
   // que eligiera. Elegida a mano, el rincón queda en DOS piezas canto con
   // canto, que es lo que amarra la costilla del sándwich (ver
   // `rinconEnSandwich`).
+  //
+  // Y solo se juntan si al bajar la suma a catálogo no se pierde más de lo que
+  // se cubre en obra. Con la de cierre en 24, un cubículo de 204 con puerta de
+  // 100 da una suma de 80 y el catálogo salta de 70 a 85: juntarlas dejaría un
+  // hueco de 10 cm. Ahí el rincón va en dos piezas, con su costilla.
+  const sumaRincon = Math.round((pilastra + frente) * 10) / 10
+  const juntas = delModelo.filter((a) => a <= sumaRincon)
   if (!forzada && frente > 0 && familiaDelFrente(frente, config.modelo) === 'PL'
-      && pilastra + frente <= topePilastra) {
-    const suma = Math.round((pilastra + frente) * 10) / 10
+      && pilastra + frente <= topePilastra
+      && juntas.length > 0 && sumaRincon - Math.max(...juntas) <= OBRA_TOLERANCIA_CM) {
+    const suma = sumaRincon
     pilastra = Math.max(...delModelo.filter((a) => a <= suma))
     frente = 0
     juntada = true
@@ -1225,10 +1243,13 @@ export function piezasQuePidenCostilla(tramo: Tramo, config: Config): string[] {
       : `${familia === 'PN' ? 'El panel' : 'La pilastra'} ${donde}, de ${ancho} cm`)
   })
 
-  // y la pieza del frente de la cabina accesible, en las "variación panel"
+  // y la pieza del frente de la cabina accesible, en las "variación panel".
+  // Si ese rincón ya salió arriba como SÁNDWICH no se repite: aquel aviso
+  // nombra las dos piezas —la lateral y el relleno— y es el mismo rincón.
   if (esVariacionPanel(config.tipologia)) {
-    const acc = tramo.cabinas.find((c) => c.tipo === 'accesible')
-    if (acc) {
+    const i = tramo.cabinas.findIndex((c) => c.tipo === 'accesible')
+    const acc = i >= 0 ? tramo.cabinas[i] : undefined
+    if (acc && !rinconEnSandwich(tramo, config, i === 0 ? 0 : n)) {
       const f = frenteAccesible(acc, config)
       if (f.frente >= PIEZA_PIDE_COSTILLA_CM) {
         const familia = familiaDelFrente(f.frente, config.modelo)
