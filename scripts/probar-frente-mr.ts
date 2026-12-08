@@ -12,7 +12,7 @@
  */
 import { frenteAccesible, rinconEnSandwich, soportesDe } from '../src/modulacion'
 import { ANCHOS_PILASTRA, COSTILLA_MINIMA_CM } from '../src/catalog'
-import { piezasDeArea } from '../src/exportar/piezas'
+import { medidasQueNoExisten, piezasDeArea } from '../src/exportar/piezas'
 import { cuartoPmr } from '../src/geometria'
 import type { Area, Cabina, Config, Tramo } from '../src/types'
 
@@ -60,8 +60,18 @@ console.log('— la lateral puesta a mano MANDA: sale la medida que se eligió')
     const config = cfg({ anchoAccesibleCm: 152, pilastraLateralMrCm: pedida, pilastraCierreMrCm: 12 })
     const f = frenteAccesible(c, config)
     ok(f.pilastra === pedida, `pedida ${pedida} → lateral ${f.pilastra}`)
-    ok(f.frente === 152 - 100 - pedida - 12, `  y el sobrante es la pieza del frente: ${f.frente}`)
-    ok(f.pilastra + f.puerta + f.cierre + f.frente === 152, '  sin mover la puerta ni el ancho de la cabina')
+    // el sobrante es la pieza del frente, bajada a medida de catálogo si la
+    // resta no caía en una: lo que falte se cubre en obra
+    const resta = 152 - 100 - pedida - 12
+    ok(f.frente <= resta && f.frente >= resta - 3,
+      `  y el sobrante es la pieza del frente: ${f.frente} (la resta da ${resta})`)
+    // o cae en el catálogo, o lo que se perdería al bajarla es más de lo que
+    // se cubre en obra: ahí la medida se respeta y es la pantalla la que avisa
+    const area = { id: 'a4', nombre: 'D', piso: '', config, tramos: [tramo(c)] } as unknown as Area
+    ok(ANCHOS_PILASTRA.includes(f.frente) || medidasQueNoExisten(area).length > 0,
+      `  y ${f.frente} es de catálogo, o la pantalla avisa: ${JSON.stringify(medidasQueNoExisten(area))}`)
+    ok(f.pilastra + f.puerta + f.cierre + f.frente <= 152,
+      '  sin mover la puerta ni el ancho de la cabina')
   }
 }
 
@@ -156,6 +166,34 @@ console.log('— y el sándwich sale solo: la costilla va al plano y al despiece
   ok(!rinconEnSandwich(t2, sinBanda, 0), 'a los 300 el relleno ya es panel: sin sándwich')
   const area2 = { id: 'a2', nombre: 'B', piso: '', config: sinBanda, tramos: [t2] } as unknown as Area
   ok(plDe19(area2) === 2, `  y el despiece no suma costilla: ${plDe19(area2)} PL de ${COSTILLA_MINIMA_CM}`)
+}
+
+console.log('')
+console.log('— el relleno del rincón también sale de medida de catálogo')
+{
+  // Dayanna, 8-dic-2026: cabina de 152 con puerta de 92, lateral de 10 y
+  // cierre de 24 elegidos a mano. La resta daba 26 y el plano mandaba una
+  // pilastra de 26, que no se fabrica.
+  for (const [lat, cie, esperado] of [[10, 24, 24], [17, 17, 24], [15, 15, 30], [10, 10, 40], [24, 24, 12]] as const) {
+    const c = cab(152, 92)
+    const config = cfg({
+      anchoAccesibleCm: 152, puertaAccesibleCm: 92,
+      pilastraLateralMrCm: lat, pilastraCierreMrCm: cie,
+    })
+    const f = frenteAccesible(c, config)
+    ok(f.frente === esperado, `lateral ${lat} y cierre ${cie} → relleno de ${f.frente} (esperado ${esperado})`)
+    ok(ANCHOS_PILASTRA.includes(f.frente), `  y ${f.frente} es medida de catálogo`)
+    ok(f.pilastra + f.frente + f.puerta + f.cierre <= 152, '  sin pasarse de los 152 de la cabina')
+    const area = { id: 'a3', nombre: 'C', piso: '', config, tramos: [tramo(c)] } as unknown as Area
+    const inventadas = medidasQueNoExisten(area)
+    ok(inventadas.length === 0, `  y el despiece no lleva medidas inventadas: ${JSON.stringify(inventadas)}`)
+  }
+  // los centímetros que se pierden al bajar de medida no se callan
+  const config = cfg({
+    anchoAccesibleCm: 152, puertaAccesibleCm: 92, pilastraLateralMrCm: 10, pilastraCierreMrCm: 24,
+  })
+  const aviso = cuartoPmr(tramo(cab(152, 92)), config)?.aviso ?? ''
+  ok(aviso.includes('2 cm para cubrir en obra'), `el aviso dice cuánto queda para obra: "${aviso.slice(-95)}"`)
 }
 
 console.log(mal === 0 ? '\nTodo cuadra.' : `\n${mal} caso(s) mal.`)

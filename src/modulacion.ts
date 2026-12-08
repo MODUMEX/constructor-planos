@@ -693,6 +693,13 @@ const LATERALES_MR = [19, 24, 17, 15, 12, 10]
 const FRENTE_MR_MIN_CM = 10
 
 /**
+ * Cuántos centímetros de más se pueden cubrir en obra al bajar una pieza a
+ * medida de catálogo: con canaleta, repartidos en las juntas o contra el muro.
+ * Más que esto ya no es un ajuste, es una pieza que falta.
+ */
+const OBRA_TOLERANCIA_CM = 3
+
+/**
  * Qué medida les toca a las dos pilastras del frente de la accesible.
  *
  * NO se preguntan: las elige la modulación, igual que las de la tira. Se
@@ -786,6 +793,27 @@ export function frenteAccesible(
     pilastra = Math.max(...delModelo.filter((a) => a <= suma))
     frente = 0
     juntada = true
+  }
+  // Lo que sobra TAMPOCO puede ser una medida inventada. Con la lateral
+  // elegida a mano el rincón queda en dos piezas y el relleno salía con el
+  // número crudo de la resta: en una cabina de 152 con puerta de 92, lateral
+  // de 10 y cierre de 24 daba una pilastra de 26, que no se fabrica. Baja a la
+  // medida de catálogo que tenga abajo y lo que falte se cubre en obra, igual
+  // que cuando el rincón sale de una sola pieza.
+  //
+  // Solo mientras las dos juntas quepan en la pilastra más ancha del modelo:
+  // pasado ese ancho el problema es otro —el aviso dice por dónde salir— y
+  // bajar la pieza ahí cambiaría la salida que ya se propone.
+  //
+  // Y solo si lo que se pierde se puede cubrir en obra. Arriba del catálogo
+  // los escalones son de 15 y 20 cm: regalar eso no es un ajuste, así que la
+  // medida se deja como está y la pantalla avisa de que esa pieza no se
+  // fabrica, para cambiarla o darla de alta como especial.
+  if (frente > 0 && familiaDelFrente(frente, config.modelo) === 'PL'
+      && pilastra + frente <= topePilastra && !delModelo.includes(frente)) {
+    const menores = delModelo.filter((a) => a < frente)
+    const abajo = menores.length ? Math.max(...menores) : 0
+    if (abajo > 0 && frente - abajo <= OBRA_TOLERANCIA_CM) frente = abajo
   }
   return { pilastra, puerta, cierre, frente, juntada, aMano: forzada }
 }

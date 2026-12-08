@@ -1,7 +1,7 @@
 {
   "name": "constructor-de-planos",
   "private": true,
-  "version": "3.25.0",
+  "version": "3.26.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,6 +28,7 @@
     "probar-iva": "esbuild scripts/probar-iva.ts --bundle --platform=node --format=esm --outfile=.iva.mjs --log-level=warning --define:import.meta.env={} && node .iva.mjs",
     "probar-frente": "esbuild scripts/probar-frente.ts --bundle --platform=node --format=esm --outfile=.frente.mjs --log-level=warning --define:import.meta.env={} && node .frente.mjs",
     "probar-frente-mr": "esbuild scripts/probar-frente-mr.ts --bundle --platform=node --format=esm --outfile=.frentemr.mjs --log-level=warning --define:import.meta.env={} && node .frentemr.mjs",
+    "probar-cota-orinal": "esbuild scripts/probar-cota-orinal.ts --bundle --platform=node --format=esm --outfile=.cotaori.mjs --log-level=warning --define:import.meta.env={} && node .cotaori.mjs",
     "probar-pmr": "esbuild scripts/probar-pmr.ts --bundle --platform=node --format=esm --outfile=.pmr.mjs --log-level=warning --define:import.meta.env={} && node .pmr.mjs",
     "probar-numero": "esbuild scripts/probar-numero.ts --bundle --platform=node --format=esm --outfile=.numero.mjs --log-level=warning --define:import.meta.env={} && node .numero.mjs",
     "probar-extras": "esbuild scripts/probar-extras.ts --bundle --platform=node --format=esm --outfile=.extras.mjs --log-level=warning --define:import.meta.env={} && node .extras.mjs",

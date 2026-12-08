@@ -334,7 +334,11 @@ export function cuartoPmr(tramo: Tramo, config: Config): CuartoPmr | null {
       divisor: [{ tipo: 'panel', desdeCm: 0, hastaCm: profA }],
       pilastraCm: f.pilastra,
       panelCm: profA,
-      aviso: avisoDelFrente(f.frente, cab.anchoCm, f.puerta, f.pilastra, config.modelo, f.juntada, alturasDeConfig(config).panel, f.aMano),
+      aviso: avisoDelFrente(
+      f.frente, cab.anchoCm, f.puerta, f.pilastra, config.modelo, f.juntada,
+      alturasDeConfig(config).panel, f.aMano,
+      Math.round((cab.anchoCm - f.pilastra - f.frente - f.puerta - f.cierre) * 10) / 10,
+    ),
     }
   }
 
@@ -384,6 +388,8 @@ export function cuartoPmr(tramo: Tramo, config: Config): CuartoPmr | null {
 function avisoDelFrente(
   frente: number, ancho: number, puerta: number, pilastra: number, modelo?: string, juntada?: boolean,
   altoPanelCm?: number, aMano?: boolean,
+  /** los centímetros que las cuatro piezas NO alcanzan a llenar de la cabina */
+  sobranteCm = 0,
 ): string | null {
   // frente 0 con la pieza juntada no es un problema: el rincón se cortó de una
   // sola pieza y el frente cierra igual
@@ -414,9 +420,16 @@ function avisoDelFrente(
   // detrás. Solo cuando juntas SÍ cabrían: si se pasan del tope, el que manda
   // es el aviso de abajo, porque ahí no hay vuelta atrás que valga.
   if (aMano && frente <= tope && pilastra + frente <= tope) {
+    // Si la resta no caía en una medida de catálogo, la pieza del frente bajó
+    // a la de abajo: eso deja un hueco y hay que decir cuánto, porque es lo
+    // que se cubre en obra.
+    const enObra = sobranteCm > 0.05
+      ? ` La resta no daba una medida de catálogo, así que la pieza del frente bajó a ${frente} y quedan`
+        + ` ${sobranteCm} cm para cubrir en obra.`
+      : ''
     return `La lateral de ${pilastra} cm la elegiste vos, así que el rincón de la cabina accesible`
       + ` sale en DOS piezas: ${pilastra} + ${frente}, con una costilla de ${COSTILLA_MINIMA_CM} cm por`
-      + ` detrás de la junta. Para que salga de una sola, poné «que la elija la modulación».`
+      + ` detrás de la junta.${enObra} Para que salga de una sola, poné «que la elija la modulación».`
   }
 
   if (frente <= tope && pilastra + frente > tope) {

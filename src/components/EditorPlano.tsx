@@ -510,6 +510,24 @@ export default function EditorPlano({
       return
     }
 
+    // Un ORINAL tampoco es una cabina: no tiene puerta que mover, y lo que se
+    // guarda de él es el ESPACIO entre mamparas, no el ancho del lugar. La
+    // cota de arriba sí mide el lugar entero, así que de lo escrito se
+    // descuenta lo que se lleva de las piezas de al lado y el resto es el
+    // orinal. Sin esto la cota no hacía nada: el reparto de las cabinas tomaba
+    // el ancho del lugar como si fuera la puerta, y por más que se escribiera
+    // nunca daba el número pedido.
+    if (cab.tipo === 'orinal') {
+      const { izq, der } = ladosDeCabina(
+        lugaresDe(t.cabinas),
+        (k) => t.pilastras?.[k] ?? config.anchoPilastraCm,
+        indice,
+        arrancaElCuartoPmr(t, config),
+      )
+      onOrinal(tramoId, indice, snap(pedido - izq - der))
+      return
+    }
+
     const n = t.cabinas.length
     const anchoPil = (j: number) => t.pilastras?.[j] ?? config.anchoPilastraCm
     // La cuenta vive en modulación: es la que decide la medida de la cabina y
