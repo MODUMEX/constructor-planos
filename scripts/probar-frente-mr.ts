@@ -140,9 +140,15 @@ console.log('— el rincón que no es de catálogo ensancha la cabina, en vez de
   // y no se estira más de la cuenta: un rincón de 62 pediría 8 cm hasta la de 70
   const c186 = cfg({ anchoAccesibleCm: 186, puertaAccesibleCm: 100 })
   ok(crecerPorRincon(c186) === 0, 'un rincón que pediría más de 5 cm no mueve la cabina')
-  // ni cuando la lateral se eligió a mano: ahí manda la medida pedida
+  // Con la lateral elegida a mano que NO cierra el rincón, la cabina se
+  // ensancha igual: esa medida no alcanza para cerrarlo y dejarla mandar era
+  // lo que volvía a partirlo en dos —una de 17 pegada a una de 10— (Dayanna,
+  // 9-dic-2026: *"¿por qué me sigue mandando 2 pilastras?"*).
   const aMano = cfg({ anchoAccesibleCm: 152, puertaAccesibleCm: 100, pilastraLateralMrCm: 10 })
-  ok(crecerPorRincon(aMano) === 0, 'con la lateral elegida a mano tampoco se mueve')
+  ok(crecerPorRincon(aMano) === 2, `la lateral a mano que no cierra no frena el ensanche: ${crecerPorRincon(aMano)}`)
+  const fMano = frenteAccesible(cab(anchoAccesibleDe(aMano), 100), aMano)
+  ok(fMano.frente === 0 && fMano.pilastra === 30,
+    `  y el rincón sale de UNA de ${fMano.pilastra}, no de ${fMano.pilastra} + ${fMano.frente}`)
 }
 
 console.log('')

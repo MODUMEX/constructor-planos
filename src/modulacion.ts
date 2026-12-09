@@ -781,12 +781,18 @@ export function crecerPorRincon(config: Config): number {
   const necesita = Math.round((config.anchoAccesibleCm - puerta - cierre) * 10) / 10
   if (necesita <= 0) return 0
   // La elegida a mano manda: la cabina se corre lo justo para que esa pilastra
-  // cierre el rincón ella sola. Si lo que falta se pasa del tope no se mueve
-  // nada, y el rincón se resuelve con lo que haya.
+  // cierre el rincón ella sola.
+  //
+  // Y si no alcanza —la medida elegida es más angosta que el rincón, o le
+  // falta más de lo que la cabina puede crecer—, esa medida no cierra nada: el
+  // rincón se resuelve como si no se hubiera elegido ninguna. Devolver 0 acá
+  // era lo que lo volvía a partir en dos: con una cabina de 152 y puerta de
+  // 100, cualquier lateral puesta a mano apagaba el ensanche y el plano sacaba
+  // una de 17 pegada a una de 10 (Dayanna, 9-dic-2026).
   const pedida = config.pilastraLateralMrCm
   if (pedida != null && pedida > 0) {
     const falta = Math.round((pedida - necesita) * 10) / 10
-    return falta > 0 && falta <= CRECER_RINCON_MAX_CM ? falta : 0
+    if (falta > 0 && falta <= CRECER_RINCON_MAX_CM) return falta
   }
   const delModelo = anchosPilastra(config.modelo)
   if (delModelo.includes(necesita)) return 0
@@ -1206,6 +1212,16 @@ export function soportesDe(tramo: Tramo, config: Config): SoporteDePunta[] {
  * eligió. Vive acá y no en la pantalla porque lo necesitan DOS: el que aplica
  * el cambio y el menú de medidas, que tiene que saber de antemano si una
  * medida va a entrar para no ofrecerla en falso.
+ *
+ * El tramo y la frontera llegan COMO SE VEN. El buscador, en cambio, arma
+ * siempre la tira al derecho —la accesible primero y los orinales al final—,
+ * así que en un área invertida hay que dar vuelta las dos cosas antes de
+ * pedirle nada. Sin esto, en un área invertida con orinales la frontera que
+ * se tocaba caía dentro del campo de orinales, donde no hay pilastras: el
+ * buscador la ignoraba y el plano no cambiaba ni avisaba (Dayanna,
+ * 9-dic-2026: *"acá no me deja cambiar la pl de 10 a 30 y la de 45 a 24"*).
+ *
+ * Lo que devuelve queda al derecho, que es como lo espera quien llama.
  */
 export function remodularTira(
   tramo: Tramo,
@@ -1217,28 +1233,31 @@ export function remodularTira(
   clavadas: (number | null)[],
   pais: Pais,
 ) {
-  const n = tramo.cabinas.length
-  const extremo = indice === 0 || indice === n
-  const pedido = pedidoDeModulacion(tramo, config, llevaAccesible)
+  const alDerecho = tramo.espejo ? invertirTramo(tramo) : tramo
+  const n = alDerecho.cabinas.length
+  const k = tramo.espejo ? n - indice : indice
+  const fijas = tramo.espejo ? [...clavadas].reverse() : clavadas
+  const extremo = k === 0 || k === n
+  const pedido = pedidoDeModulacion(alDerecho, config, llevaAccesible)
   const muros = pedido.murosPilastra
   return modularConCatalogo(
-    tramo.claroCm,
+    alDerecho.claroCm,
     n,
     muros,
     muros < 2,
     {
       pilInterna: extremo ? undefined : anchoCm,
       pilExtremo: extremo ? anchoCm : undefined,
-      pilastraIndice: indice,
-      pilastras: clavadas,
+      pilastraIndice: k,
+      pilastras: fijas,
       // las puertas ya elegidas NO se tocan: mover una pilastra mueve pilastras
-      puerta: config.puertaCm ?? tramo.cabinas.find((c) => c.tipo === 'normal')?.puerta.anchoCm,
+      puerta: config.puertaCm ?? alDerecho.cabinas.find((c) => c.tipo === 'normal')?.puerta.anchoCm,
       puertaAccesible:
-        config.puertaAccesibleCm ?? tramo.cabinas.find((c) => c.tipo === 'accesible')?.puerta.anchoCm,
+        config.puertaAccesibleCm ?? alDerecho.cabinas.find((c) => c.tipo === 'accesible')?.puerta.anchoCm,
     },
     {
-      muroInicio: tramo.muroInicio,
-      muroFin: tramo.muroFin,
+      muroInicio: alDerecho.muroInicio,
+      muroFin: alDerecho.muroFin,
       accesible: llevaAccesible,
       profundidadCm: config.profundidadCm,
       anchoAccesibleMinCm: anchoAccesibleDe(config),
@@ -1247,10 +1266,10 @@ export function remodularTira(
       cuartoPmrCm: pedido.cuartoCm,
       cuartoComeMuro: pedido.cuartoComeMuro,
       // los orinales de la tira: sin esto el buscador los trata como baños con puerta
-      mingitorios: tramo.cabinas.filter((c) => c.tipo === 'orinal').length,
+      mingitorios: alDerecho.cabinas.filter((c) => c.tipo === 'orinal').length,
       anchoOrinalCm: config.anchoOrinalCm,
       anchosOrinalCm: config.anchosOrinalCm,
-      cierreMingitorio: !tramo.muroFin && tramo.cabinas[n - 1]?.tipo === 'orinal',
+      cierreMingitorio: !alDerecho.muroFin && alDerecho.cabinas[n - 1]?.tipo === 'orinal',
       pais,
     },
   )

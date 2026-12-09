@@ -130,12 +130,16 @@ console.log('\n3b · la lateral y la de cierre pueden medir distinto')
   revisar('y cierran el ancho exacto', f.pilastra + f.frente + f.puerta + f.cierre === acc.anchoCm,
     `${f.pilastra} + ${f.frente} + ${f.puerta} + ${f.cierre}`)
 
-  // y si no se elige la de cierre, sale igual que la lateral
+  // y si no se elige la de cierre, sale de 24
   const soloLateral = cfg('MR_PANEL_U', { puertaAccesibleCm: 100, pilastraLateralMrCm: 30 })
   const t2 = crearTramos('MR_PANEL_U', 500, 4, soloLateral, 'CR')[0]
   const f2 = frenteAccesible(t2.cabinas[0], soloLateral)
   revisar('sin elegirla, la de cierre sale de 24', f2.cierre === 24, String(f2.cierre))
-  revisar('y la lateral sigue siendo la elegida', f2.pilastra === 30 && !f2.juntada, String(f2.pilastra))
+  // La de 30 dejaría 50 cm de relleno, o sea el rincón en DOS piezas. Como la
+  // cabina puede ensancharse 5 cm y así sale de una sola, manda el ensanche:
+  // la medida pedida no puede dejar el rincón partido (Dayanna, 9-dic-2026).
+  revisar('la lateral pedida que no cierra el rincón no lo parte en dos',
+    f2.frente === 0 && f2.pilastra === 85, `${f2.pilastra} + ${f2.frente}`)
 }
 
 console.log('\n3c · las dos pilastras las elige la modulación, no se preguntan')

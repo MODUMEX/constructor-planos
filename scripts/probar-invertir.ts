@@ -7,7 +7,8 @@
  *
  *   npm run probar-invertir
  */
-import { crearTramos, anchoTotal, invertirTramo, reajustarConPuertas } from '../src/modulacion'
+import { cabeLaPilastra, crearTramos, anchoTotal, invertirTramo, reajustarConPuertas, remodularTira } from '../src/modulacion'
+import { ANCHOS_PILASTRA as ANCHOS } from '../src/catalog'
 import { piezasDeArea } from '../src/exportar/piezas'
 import type { Area, Config, TipologiaId, Tramo } from '../src/types'
 
@@ -92,6 +93,37 @@ console.log('\n── y después de invertir se puede seguir editando')
     console.log(`   quedó: ${vuelto.cabinas.map((c) => c.anchoCm).join(' | ')}`)
     ok(vuelto.cabinas[vuelto.cabinas.length - 1].tipo === 'accesible', 'el cuarto sigue del lado al que se invirtió')
     ok(vuelto.cabinas[0].tipo === 'orinal', 'y los orinales siguen del otro')
+  }
+}
+
+console.log('')
+console.log('— en un área invertida, mover una pilastra mueve ESA pilastra')
+{
+  /**
+   * El buscador arma siempre la tira al derecho —la accesible primero y los
+   * orinales al final—, así que la frontera que se toca hay que dársela en ese
+   * orden. Sin eso, en un área invertida con orinales la frontera caía dentro
+   * del campo de orinales, donde no hay pilastras: el cambio se perdía y el
+   * plano no se movía ni avisaba (Dayanna, 9-dic-2026: *"acá no me deja
+   * cambiar la pl de 10 a 30 y la de 45 a 24"*).
+   */
+  const c = cfg('RECTA_ENTRE_MUROS', 2)
+  c.llevaAccesible = true
+  const base = crearTramos('RECTA_ENTRE_MUROS', 420, 1, c, 'CR')[0]
+  const espejada = { ...invertirTramo(base), espejo: true } as Tramo
+  const n = espejada.cabinas.length
+  ok(espejada.cabinas[n - 1].tipo === 'accesible', 'la accesible quedó al final')
+  // las dos fronteras de la accesible, vistas desde el plano invertido
+  for (const indice of [n, n - 1]) {
+    const antes = espejada.pilastras?.[indice] ?? 0
+    const otra = ANCHOS.find((a) => a !== antes && cabeLaPilastra(espejada, c, indice, a, 'CR'))
+    if (otra == null) { ok(false, `no hay medida que entre en la frontera ${indice}`); continue }
+    const clavadas = Array.from({ length: n + 1 }, (_, i) => (i === indice ? otra : null))
+    const r = remodularTira(espejada, c, true, indice, otra, clavadas, 'CR')
+    // el resultado viene al derecho: la frontera tocada es la espejada
+    const quedo = r?.pilastras?.[n - indice]
+    ok(!!r && quedo === otra,
+      `frontera ${indice}: ${antes} → ${otra} y queda ${quedo}`)
   }
 }
 
