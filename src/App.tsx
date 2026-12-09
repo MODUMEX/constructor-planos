@@ -683,6 +683,28 @@ export default function App() {
   }
   const avisosAccesible = area.tramos.filter((t) => t.avisoAccesible)
   /**
+   * El dibujo se armó con OTRO ancho de cubículo accesible que el que se pide
+   * ahora.
+   *
+   * Pasa con los planos de antes, que no guardaban con qué medida se
+   * modularon: se cambia el ancho en el paso de medidas y el plano sigue
+   * mostrando el reparto viejo sin decir nada (Dayanna, 9-dic-2026). Los que
+   * se modulan desde esta versión se rearman solos al pasar al plano; para los
+   * de antes queda el botón «Volver a modular», que es el que no borra nada
+   * sin que se lo pidan.
+   *
+   * Cuando la medida pedida SÍ es con la que se moduló y la cabina igual salió
+   * de otro ancho, no es un plano viejo: es que el claro no daba, y de eso
+   * habla `avisoAccesible`.
+   */
+  const tramoDelCubiculo = area.tramos[tipologia(config.tipologia).principal]
+  const anchoCubiculoDibujado = tramoDelCubiculo?.cabinas.find((c) => c.tipo === 'accesible')?.anchoCm ?? 0
+  const anchoCubiculoPedido = anchoAccesibleDe(config)
+  const planoConOtroCubiculo =
+    anchoCubiculoDibujado > 0
+    && (tramoDelCubiculo?.anchoAccesiblePedidoCm ?? 0) !== anchoCubiculoPedido
+    && Math.abs(anchoCubiculoDibujado - anchoCubiculoPedido) > 0.05
+  /**
    * Las piezas de frente que pasan del metro y piden soporte.
    *
    * La app NO lo agrega sola: qué soporte se usa —costilla, refuerzo o
@@ -1059,6 +1081,10 @@ export default function App() {
       // es fácil pedir más piezas de las que entran en el claro
       cabe: principal?.ajuste !== 'falta' && principal?.ajuste !== 'sobra',
       mensaje: principal?.mensaje ?? '',
+      // y el del cubículo accesible, que es el que explica por qué pedir 155
+      // devuelve otra medida: antes solo salía en el plano, con el dibujo ya
+      // hecho, y acá arriba el número cambiaba sin decir nada
+      avisoAccesible: principal?.avisoAccesible ?? '',
     }
   }, [config, claroCm, cantidad, proyecto.paisFabricacion])
 
@@ -1074,6 +1100,9 @@ export default function App() {
       !t ||
       banosDe(t) !== cantidad ||
       (!soloOrinales && t.claroCm !== claroCm) ||
+      // el ancho del cubículo accesible también manda: se cambiaba en el paso
+      // de medidas y el plano seguía mostrando el reparto viejo
+      (t.anchoAccesiblePedidoCm != null && t.anchoAccesiblePedidoCm !== anchoAccesibleDe(config)) ||
       t.cabinas.filter((c) => c.tipo === 'orinal').length !== (soloOrinales ? 0 : config.orinales)
     if (cambio) remodular()
     setPaso(7)
@@ -2427,7 +2456,19 @@ export default function App() {
                   </details>
                 )}
 
-                {avisosAccesible.length > 0 && (
+                {planoConOtroCubiculo && (
+                  <details className="aviso-caja">
+                    <summary><b>{ICONO_MR} El dibujo tiene otro ancho de {CUBICULO_MR.toLowerCase()}</b></summary>
+                    <span>
+                      El plano está armado con un cubículo de {formatear(anchoCubiculoDibujado, unidad)} y
+                      ahora se pide de {formatear(anchoCubiculoPedido, unidad)}. Tocá «Volver a modular»
+                      para que el reparto use la medida nueva; el dibujo se rearma y se pierde lo que
+                      hayas movido a mano.
+                    </span>
+                  </details>
+                )}
+
+                {avisosAccesible.length > 0 && !planoConOtroCubiculo && (
                   <details className="aviso-caja">
                     <summary><b>{ICONO_MR} El {CUBICULO_MR.toLowerCase()} no llega a su ancho</b></summary>
                     {avisosAccesible.map((t) => (
@@ -3529,6 +3570,9 @@ export default function App() {
                       <span className="aviso-inline">
                         {vistaPrevia.mensaje} — subí el claro o bajá una pieza antes de dibujar.
                       </span>
+                    )}
+                    {vistaPrevia.avisoAccesible && (
+                      <span className="aviso-inline">{vistaPrevia.avisoAccesible}</span>
                     )}
                   </div>
                 </>

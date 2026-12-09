@@ -161,6 +161,16 @@ export interface Tramo {
   /** cuando la cabina accesible no llegó al ancho pedido, por qué */
   avisoAccesible?: string
   /**
+   * El ancho de cabina accesible con el que se moduló esta tira.
+   *
+   * No es lo que mide la cabina: es lo que se PIDIÓ. Sirve para saber que el
+   * dibujo quedó viejo cuando se cambia esa medida en el paso de medidas, que
+   * es distinto de compararlo con el ancho dibujado —el buscador no siempre
+   * llega a la medida pedida, y entonces la comparación daba distinto siempre
+   * y la tira se remodulaba sola, borrando lo que se movió a mano—.
+   */
+  anchoAccesiblePedidoCm?: number
+  /**
    * Posiciones de pilastra que el CLIENTE ya eligió a mano. Se respetan tal
    * cual en cada nueva modulación: solo se reacomodan las que no tocó. Así
    * puede armar 30 · 40 · 50 y no tres iguales.

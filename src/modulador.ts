@@ -307,7 +307,22 @@ export const PUERTA_ACCESIBLE_MIN = 85
  * puerta de 60. No es un número afinado: de 0,5 para arriba el buscador elige
  * exactamente lo mismo, así que cualquier valor de ese orden sirve.
  */
-const PENALIZA_ACCESIBLE = 1
+const PENALIZA_ACCESIBLE = 5
+/**
+ * Y cuánto pesa PASARSE de ese ancho. Pesa más que cerrar la tira, que vale 1
+ * punto por centímetro: la medida se PIDIÓ, no es un mínimo con el que
+ * rellenar el claro. Sin esto, con las medidas anchas a su alcance, una cabina
+ * pedida de 150 salía de 200 para quitarle ancho a un hueco que igual quedaba.
+ */
+const PENALIZA_ACCESIBLE_DE_MAS = 2
+/**
+ * Cuánto se le perdona de más cuando con eso la tira CIERRA.
+ *
+ * Unos centímetros arriba de lo pedido no molestan —los 150 son un mínimo de
+ * norma— y a veces son justo lo que tapa el claro, así que ahí no se cobran.
+ * Más que esto ya no es cerrar la tira: es rellenarla con la cabina.
+ */
+const ACCESIBLE_DE_MAS_LIBRE_CM = 5
 
 /** la medida de catálogo más cercana a `cm`, dentro de las opciones dadas */
 export function medidaCercana(opciones: number[], cm: number): number {
@@ -453,11 +468,34 @@ function modularTiraCon(o: OpcionesModulacion, internasPosibles: number[]): Modu
   // Una tira de PUROS orinales no tiene pilastras: sus dos puntas son el
   // mingitorio de cierre, si de ese lado no hay muro, o nada si da contra la pared.
   const arranqueOrinal = nMing > 0 && !conCabinas
+  const objetivoAcc = nAcc > 0 ? (o.anchoAccesibleCm ?? 0) : 0
+  /**
+   * Las puntas que tocan la cabina ACCESIBLE prueban también las medidas
+   * anchas del catálogo.
+   *
+   * Contra muro no hay mínimo, y por eso las puntas salían de una lista que
+   * se corta en 24. Pero tampoco hay máximo: contra muro entra cualquier
+   * pilastra de la ficha. Con el tope en 24 la cabina accesible no llegaba
+   * NUNCA a los 150 de norma —24 + puerta de 100 + 24 son 148—, y pedirla de
+   * 153, 154 o 155 no hacía nada: el plano devolvía siempre la misma de 148
+   * (Dayanna, 9-dic-2026). Ahora se le suman las mismas medidas que puede
+   * tomar una interna, hasta el tope automático, que es lo que evita cerrar
+   * un claro a fuerza de postes gordos.
+   *
+   * Solo donde esa punta es de la accesible: la del otro extremo de la tira
+   * se amplía únicamente si la accesible es la ÚNICA cabina de baño, porque
+   * ahí las dos puntas son suyas.
+   */
+  const anchaParaAccesible = (base: number[]) =>
+    objetivoAcc > 0
+      ? Array.from(new Set([...base, ...INTERNAS_AUTO])).sort((a, b) => a - b)
+      : base
   const opExtremo1 = arranqueOrinal
     ? [o.cierreMingitorioInicio ? GRUESO_MG : 0]
-    : o.sinPilastraInicio ? [0] : (clavada ?? puntas.inicio)
-  const opExtremo2 = arranqueOrinal ? [cierreMG ? GRUESO_MG : 0] : (clavada ?? puntas.fin)
-  const objetivoAcc = nAcc > 0 ? (o.anchoAccesibleCm ?? 0) : 0
+    : o.sinPilastraInicio ? [0] : (clavada ?? anchaParaAccesible(puntas.inicio))
+  const opExtremo2 = arranqueOrinal
+    ? [cierreMG ? GRUESO_MG : 0]
+    : (clavada ?? (internas === 0 ? anchaParaAccesible(puntas.fin) : puntas.fin))
   const preferida = o.puertaPreferida ?? PUERTA_PREFERIDA
   const preferidaAcc = o.puertaAccesiblePreferida ?? PUERTA_ACCESIBLE_PREFERIDA
   // El margen de obra son los medios centímetros de los herrajes contra muro, y
@@ -491,13 +529,22 @@ function modularTiraCon(o: OpcionesModulacion, internasPosibles: number[]): Modu
             // casi no cuenta, y lo que manda es la puerta del país.
             const falta = Math.max(0, dif)
             const deObra = Math.min(falta, margenObra)
+            // Con estas medidas la tira CIERRA: no queda más hueco del que
+            // rellena una canaleta. Es lo que decide si vale la pena que la
+            // accesible salga más ancha de lo pedido, y hasta cuánto.
+            const tapaElClaro = dif >= -0.05 && dif <= CANALETA_MAX_CM
+            const deMas = Math.max(0, anchoAcc - objetivoAcc)
+            const accDeMas = tapaElClaro ? Math.max(0, deMas - ACCESIBLE_DE_MAS_LIBRE_CM) : deMas
             const score =
               (falta - deObra) + deObra * PENALIZA_AJUSTE_OBRA +
               Math.max(0, -dif) +
               (nEst > 0 ? Math.abs(ap - preferida) * PENALIZA_PUERTA : 0) +
               (nAcc > 0 ? Math.abs(acc - preferidaAcc) * PENALIZA_PUERTA : 0) +
               (dosMuros && total > objetivo ? (total - objetivo) * PENALIZA_PASARSE : 0) +
-              (nAcc > 0 && objetivoAcc > 0 ? Math.max(0, objetivoAcc - anchoAcc) * PENALIZA_ACCESIBLE : 0)
+              (nAcc > 0 && objetivoAcc > 0
+                ? Math.max(0, objetivoAcc - anchoAcc) * PENALIZA_ACCESIBLE
+                  + accDeMas * PENALIZA_ACCESIBLE_DE_MAS
+                : 0)
             const cand = { ap, acc, api, ae1, ae2, total, score, anchoAcc }
             if (!mejor || score < mejor.score) mejor = cand
             if (total <= objetivo + (o.extremoAbierto ? 5 : 0) && (!mejorCabe || score < mejorCabe.score)) {

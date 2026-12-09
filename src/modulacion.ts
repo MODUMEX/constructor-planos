@@ -1783,9 +1783,13 @@ export function crearTramos(tipologiaId: TipologiaId, claroCm: number, cantidad:
       cuartoComeMuro: pedido.cuartoComeMuro,
       pais,
     })
+    // Con qué ancho de accesible se moduló esta tira: así la pantalla sabe
+    // que el dibujo quedó viejo si esa medida cambia.
+    const pedidoAcc = conAccesible && esPrincipal ? { anchoAccesiblePedidoCm: anchoAccesibleDe(config) } : {}
     if (!conCatalogo) {
       return {
         ...base,
+        ...pedidoAcc,
         cabinas: soloOrinales
           ? orinales(cant)
           : modular(claroTramo, cant, conAccesible && esPrincipal ? anchoAccesibleDe(config) : 0, config.profundidadCm),
@@ -1793,6 +1797,7 @@ export function crearTramos(tipologiaId: TipologiaId, claroCm: number, cantidad:
     }
     return {
       ...base,
+      ...pedidoAcc,
       cabinas: conCatalogo.cabinas,
       pilastras: conCatalogo.pilastras,
       canaletaCm: conCatalogo.canaletaCm,
