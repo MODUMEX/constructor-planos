@@ -370,6 +370,12 @@ export interface Area {
   piso: string
   config: Config
   tramos: Tramo[]
+  /**
+   * Las piezas que NO se fabrican porque ya están puestas en la obra. Se
+   * marcan sobre el plano, salen más claras y sin medida, y no llegan ni a
+   * la cotización ni a planta. Ver `src/sinFabricar.ts`.
+   */
+  sinFabricar?: string[]
 }
 
 /**

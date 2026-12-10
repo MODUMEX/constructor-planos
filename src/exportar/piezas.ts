@@ -4,6 +4,7 @@ import { arrancaConMingitorio, soportesDe } from '../modulacion'
 import { cierraConMingitorio, fronteraDeOrinal } from '../modulacion'
 import { cuartoPmr } from '../geometria'
 import { terminacionDe } from '../renders'
+import { claveDivisor, claveFrente, clavePilastra, clavePuerta, claveSoporte, noSeFabrica } from '../sinFabricar'
 
 /**
  * Piezas del proyecto con el SubTipo que espera el CIP.
@@ -107,9 +108,18 @@ export function orientacionDeSubTipo(subTipo: string): string {
   return ''
 }
 
-function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastraInicial = false): Pieza[] {
+function piezasDeTramo(
+  tramo: Tramo,
+  config: Config,
+  area: string,
+  omitirPilastraInicial = false,
+  /** las posiciones que no se fabrican porque ya están puestas en la obra */
+  sinFabricar?: string[],
+): Pieza[] {
   const piezas: Pieza[] = []
   const n = tramo.cabinas.length
+  /** esa posición no se fabrica: la pieza no sale del despiece */
+  const fuera = (clave: string) => noSeFabrica(sinFabricar, clave)
   /**
    * La altura ya no es una sola por área: un cubículo de REGADERA va más alto
    * que el resto aunque el área sea Estándar. Las piezas que separan dos
@@ -133,7 +143,7 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
   tramo.cabinas.forEach((cab, i) => {
     const contraMuro = (i === 0 && tramo.muroInicio) || (i === n - 1 && tramo.muroFin)
 
-    if (cab.puerta.tipo === 'puerta' && cab.tipo !== 'orinal') {
+    if (cab.puerta.tipo === 'puerta' && cab.tipo !== 'orinal' && !fuera(clavePuerta(tramo.id, i))) {
       piezas.push({
         familia: 'PT',
         anchoCm: cab.puerta.anchoCm,
@@ -168,7 +178,7 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
         ? tramo.cabinas[i + 1]?.tipo === 'orinal' || (esUltima && cierraMG) || (i === 0 && arrancaMG)
           || cierraElCampo
         : !esUltima || !tramo.muroFin
-    if (llevaDivisor) {
+    if (llevaDivisor && !fuera(claveDivisor(tramo.id, i))) {
       if (cab.tipo === 'orinal' && !cierraElCampo) {
         const mg = mamparaDe(config, nMg++)
         piezas.push({
@@ -210,7 +220,7 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
   // La mampara que CIERRA el campo de orinales cuando el campo arranca la tira
   // —área invertida— no la puede emitir el recorrido: cada cabina emite el
   // divisor que tiene A SU DERECHA, y esta va a la izquierda de la primera.
-  if (arrancaConMingitorio(tramo)) {
+  if (arrancaConMingitorio(tramo) && !fuera(claveDivisor(tramo.id, -1))) {
     const mg = mamparaDe(config, nMg++)
     piezas.push({
       familia: 'MG',
@@ -232,7 +242,8 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
   // panel: lo cierra su propio mingitorio. Es el mismo caso del final de la
   // tira visto al revés, y pasa al invertir el área.
   const arrancaElCampo = tramo.cabinas[0]?.tipo === 'orinal'
-  if (n > 0 && !tramo.muroInicio && !arrancaLaAccesible && !arrancaElCampo) {
+  if (n > 0 && !tramo.muroInicio && !arrancaLaAccesible && !arrancaElCampo
+      && !fuera(claveDivisor(tramo.id, -1))) {
     piezas.push({
       familia: 'PN', anchoCm: config.profundidadCm, altoCm: altoPanelEntre(-1),
       subTipo: 'PNLAT', area, regadera: esRegadera(0),
@@ -267,7 +278,8 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
     // Al invertir el área el cuarto se va a la otra punta: ahí la pilastra que
     // no va es la del FINAL. Sin esto salía una pilastra de 0 cm en el despiece.
     const cierraElCuarto = llevaAccesibleSiempre(config.tipologia) && n > 1 && tramo.cabinas[n - 1]?.tipo === 'accesible'
-    if (!omitirPilastraInicial && !fronteraDeOrinal(tramo, 0) && !arrancaElCuarto) {
+    if (!omitirPilastraInicial && !fronteraDeOrinal(tramo, 0) && !arrancaElCuarto
+        && !fuera(clavePilastra(tramo.id, 0))) {
       piezas.push({
         familia: familiaDe(0),
         anchoCm: anchoDe(0),
@@ -281,6 +293,7 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
     for (let i = 0; i < n - 1; i++) {
       // entre dos orinales va el mingitorio, no pilastra
       if (fronteraDeOrinal(tramo, i + 1)) continue
+      if (fuera(clavePilastra(tramo.id, i + 1))) continue
       // Donde la tira de baños toca el campo de orinales, la pilastra es
       // LATERAL: cierra la tira, no divide dos cabinas. Vale en los dos
       // sentidos, porque al invertir el área el campo pasa a arrancarla.
@@ -302,7 +315,7 @@ function piezasDeTramo(tramo: Tramo, config: Config, area: string, omitirPilastr
     }
     // el campo de orinales no lleva pilastra de punta: es el mingitorio de cierre,
     // o nada si el último orinal da contra la pared
-    if (!fronteraDeOrinal(tramo, n) && !cierraElCuarto) {
+    if (!fronteraDeOrinal(tramo, n) && !cierraElCuarto && !fuera(clavePilastra(tramo.id, n))) {
       piezas.push({
         familia: familiaDe(n),
         anchoCm: anchoDe(n),
@@ -333,6 +346,7 @@ function piezasDelFrente(area: Area): Pieza[] {
     if (!cuarto || cuarto.entrada !== 'frente') continue
     for (const pieza of cuarto.frente) {
       if (pieza.tipo === 'puerta') continue
+      if (noSeFabrica(area.sinFabricar, claveFrente(tramo.id, pieza.tipo))) continue
       const ancho = Math.round((pieza.hastaCm - pieza.desdeCm) * 10) / 10
       if (ancho <= 0) continue
       // La pieza del FRENTE puede ser tan ancha que ya no exista pilastra: ahí
@@ -361,7 +375,7 @@ function piezasDelFrente(area: Area): Pieza[] {
     // la izquierda y el recorrido de cabinas, que emite el de la derecha, no lo
     // puede sacar. Cuando cierra la tira —área invertida— ella misma lo emite.
     const sinMuro = cuarto.lado === 'inicio' && !tramo.muroInicio
-    if (sinMuro) {
+    if (sinMuro && !noSeFabrica(area.sinFabricar, claveFrente(tramo.id, 'panel'))) {
       salida.push({
         familia: 'PN',
         anchoCm: cuarto.profCm,
@@ -399,7 +413,11 @@ function pilastraDelDivisor(area: Area): Pieza[] {
 export function piezasDeArea(area: Area): Pieza[] {
   const tipo = tipologia(area.config.tipologia)
   const piezas = area.tramos.flatMap((t, i) =>
-    piezasDeTramo(t, area.config, area.nombre, tipo.esquinaCompartida && i !== tipo.principal),
+    piezasDeTramo(
+      t, area.config, area.nombre,
+      tipo.esquinaCompartida && i !== tipo.principal,
+      area.sinFabricar,
+    ),
   )
   piezas.push(...pilastraDelDivisor(area))
   piezas.push(...piezasDelFrente(area))
@@ -496,6 +514,7 @@ function piezasDeSoporte(area: Area): Pieza[] {
   for (const tramo of area.tramos) {
     for (const s of soportesDe(tramo, area.config)) {
       if (s.anchoCm <= 0) continue
+      if (noSeFabrica(area.sinFabricar, claveSoporte(tramo.id, s.frontera))) continue
       const contraMuro = s.frontera === 0 ? tramo.muroInicio : tramo.muroFin
       salida.push({
         familia: 'PL',

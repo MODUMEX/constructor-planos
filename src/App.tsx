@@ -5,6 +5,7 @@ import EditorPlano, { formatear } from './components/EditorPlano'
 import { generarCSV, nombreArchivoCSV } from './exportar/csv'
 import { generarSyclick, nombreArchivoSyclick } from './exportar/syclick'
 import { medidasQueNoExisten } from './exportar/piezas'
+import { alternar } from './sinFabricar'
 import { generarPDF, nombreArchivoPDF } from './exportar/pdf'
 import { renderDePortada } from './exportar/renderPortada'
 import { generarCotizacionXlsx, nombreArchivoCotizacionXlsx } from './exportar/cotizacionXlsx'
@@ -908,6 +909,17 @@ export default function App() {
     // pasan TODOS los cambios del área.
     setBloqueo(null)
     setProyecto((p) => ({ ...p, areas: p.areas.map((a, i) => (i === activa ? { ...a, ...cambio } : a)) }))
+  }
+
+  /**
+   * Marcar —o desmarcar— una pieza como «ya está puesta, no se fabrica».
+   *
+   * No toca la modulación: la pieza sigue ocupando su lugar y el área mide lo
+   * mismo. Lo único que cambia es que sale más clara y sin cota en el plano, y
+   * que no llega a la cotización ni a planta (Dayanna, 10-dic-2026).
+   */
+  function onSinFabricar(clave: string) {
+    setArea({ sinFabricar: alternar(area.sinFabricar, clave) })
   }
 
   /**
@@ -2555,6 +2567,29 @@ export default function App() {
                   </details>
                 )}
 
+                {(area.sinFabricar ?? []).length > 0 && (
+                  <details className="aviso-caja">
+                    <summary>
+                      <b>
+                        {(area.sinFabricar ?? []).length === 1
+                          ? 'Hay 1 pieza que no se fabrica'
+                          : `Hay ${(area.sinFabricar ?? []).length} piezas que no se fabrican`}
+                      </b>
+                    </summary>
+                    <span>
+                      Van dibujadas en gris claro y sin medida: ya están puestas en la obra y se
+                      reutilizan. No salen en la cotización, ni en el CSV del CIP, ni en Syclick,
+                      ni en Odoo. Para devolver una, tocala con el botón derecho y destildá
+                      <b> ya está puesta</b>.
+                    </span>
+                    <span>
+                      <button type="button" className="btn chico" onClick={() => setArea({ sinFabricar: [] })}>
+                        Volver a fabricarlas todas
+                      </button>
+                    </span>
+                  </details>
+                )}
+
                 {avisosDeCentros.length > 0 && (
                   <details className="aviso-caja">
                     <summary><b>Revisá los centros de carga</b></summary>
@@ -2653,6 +2688,8 @@ export default function App() {
                     verCotas={verCotas}
                     seleccion={seleccion}
                     onSeleccion={setSeleccion}
+                    sinFabricar={area.sinFabricar ?? []}
+                    onSinFabricar={onSinFabricar}
                     onCabinas={onCabinas}
                     onPilastra={onPilastra}
                     onAnchoCabina={onAnchoCabina}

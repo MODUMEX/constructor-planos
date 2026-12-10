@@ -14,6 +14,7 @@ import { AJUSTE_POR_MURO_CM } from '../modulador'
 import { COSTILLA_TOLERANCIA_CM } from '../catalog'
 import type { CuartoPmr } from '../geometria'
 import { agrupar, modeloParaCsv, nombreLinea, nombreSistema, piezasDeArea } from './piezas'
+import { claveDivisor, clavePilastra, clavePuerta, claveSoporte, noSeFabrica } from '../sinFabricar'
 import { ALTO_ORINAL_CM, ALTO_REGADERA_CM, ALTO_WC_CM, ORINAL, REGADERA, WC } from '../assets/sanitarios'
 import { marcaDeAgua, ponerLogo, portada } from './portada'
 import type { RenderPortada } from './renderPortada'
@@ -111,6 +112,8 @@ const COTA: [number, number, number] = [74, 90, 114]
 const TINTA_COTA: [number, number, number] = [25, 25, 25]
 /** arco de barrido de la puerta */
 const ARCO: [number, number, number] = [143, 163, 196]
+/** el gris de una pieza que NO se fabrica: ya está puesta en la obra */
+const APAGADO = 196
 
 /** a 45° abierta, la punta de la hoja cae a este factor del ancho en cada eje */
 const ABIERTA_45 = Math.SQRT1_2
@@ -315,7 +318,15 @@ function cotaEnV(
   })
 }
 
+/** pinta con la tinta normal, o con el gris de lo que no se fabrica */
+function tinta(doc: jsPDF, sinHacer: boolean) {
+  if (sinHacer) doc.setFillColor(APAGADO, APAGADO, APAGADO)
+  else doc.setFillColor(TINTA, TINTA, TINTA)
+}
+
 function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
+  /** esa posición no se fabrica: va en gris claro y sin cota */
+  const fuera = (clave: string) => noSeFabrica(area.sinFabricar, clave)
   const conEsquina = tipologia(area.config.tipologia).esquinaCompartida
   // el grueso de panel y pilastra sale del espesor del material: 3 mm en Superior, 12 en compacto
   const grueso = Math.max(area.config.espesorMm / 10, 0.3)
@@ -370,12 +381,16 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
     // Antes no se dibujaban en el PDF, así que el plano salía sin ellas.
     if (tramo.cabinas.length > 0) {
       const cortes = [0, ...acum.slice(1), largo]
-      doc.setFillColor(120, 120, 120)
       doc.setDrawColor(70)
       doc.setLineWidth(0.25)
       cortes.forEach((_u, k) => {
         // en las fronteras de mingitorio no hay pilastra que dibujar
         if (esMingitorio(tramo, k)) return
+        // La que no se fabrica va en gris claro: ya está puesta en la obra.
+        const sinHacer = fuera(clavePilastra(tramo.id, k))
+        if (sinHacer) doc.setFillColor(APAGADO, APAGADO, APAGADO)
+        else doc.setFillColor(120, 120, 120)
+        doc.setDrawColor(sinHacer ? APAGADO : 70)
         // cada pilastra con SU ancho de catálogo, el que eligió la modulación
         const anchoPil = Math.max(tramo.pilastras?.[k] ?? area.config.anchoPilastraCm, grueso)
         const centro = centroPilastra(tramo, cortes, k, anchoPil, cuarto)
@@ -425,7 +440,7 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
       }
 
       const largoPieza = anchoDeSoporte(s.tipo)
-      doc.setFillColor(TINTA, TINTA, TINTA)
+      tinta(doc, fuera(claveSoporte(tramo.id, s.frontera)))
       const [ax, ay] = aHoja(e, pt(m, cara, profS - largoPieza))
       const [bx, by] = aHoja(e, pt(m, cara - dentro * grueso, profS))
       doc.rect(
@@ -458,13 +473,13 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
       if (dibujarPanel) {
         // entre dos orinales el divisor es una mampara, con su propio fondo
         const profDiv = profundidadDeDivisor(tramo, i, prof, mamparaEn(tramo, area.config, i)?.anchoCm)
-        doc.setFillColor(TINTA, TINTA, TINTA)
+        tinta(doc, fuera(claveDivisor(tramo.id, i)))
         const [ax, ay] = aHoja(e, pt(m, u1 - grueso / 2, 0))
         const [bx, by] = aHoja(e, pt(m, u1 + grueso / 2, profDiv))
         doc.rect(Math.min(ax, bx), Math.min(ay, by), Math.max(Math.abs(bx - ax), 0.5), Math.max(Math.abs(by - ay), 0.5), 'F')
       }
       if (i === 0 && !tramo.muroInicio) {
-        doc.setFillColor(TINTA, TINTA, TINTA)
+        tinta(doc, fuera(claveDivisor(tramo.id, -1)))
         const [ax, ay] = aHoja(e, pt(m, -grueso / 2, 0))
         const [bx, by] = aHoja(e, pt(m, grueso / 2, prof))
         doc.rect(Math.min(ax, bx), Math.min(ay, by), Math.max(Math.abs(bx - ax), 0.5), Math.max(Math.abs(by - ay), 0.5), 'F')
@@ -541,7 +556,9 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
         const [exx, eyy] = aHoja(e, pt(m, pivU + dir * hoja * ABIERTA_45, vFin))
         const [cxx, cyy] = aHoja(e, pt(m, pivU + dir * hoja, prof))
 
-        doc.setDrawColor(ARCO[0], ARCO[1], ARCO[2])
+        const puertaFuera = fuera(clavePuerta(tramo.id, i))
+        if (puertaFuera) doc.setDrawColor(APAGADO, APAGADO, APAGADO)
+        else doc.setDrawColor(ARCO[0], ARCO[1], ARCO[2])
         doc.setLineWidth(0.2)
         doc.setLineDashPattern([1.2, 1], 0)
         const a0 = Math.atan2(cyy - pyy, cxx - pxx)
@@ -549,7 +566,8 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
         arco(doc, pxx, pyy, hoja * e.k, a0, a1)
         doc.setLineDashPattern([], 0)
 
-        doc.setDrawColor(MARCA[0], MARCA[1], MARCA[2])
+        if (puertaFuera) doc.setDrawColor(APAGADO, APAGADO, APAGADO)
+        else doc.setDrawColor(MARCA[0], MARCA[1], MARCA[2])
         doc.setLineWidth(0.45)
         doc.line(pxx, pyy, exx, eyy)
       }
@@ -746,6 +764,8 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
       // cada pilastra, acotada por su ancho real de pieza
       cortes.forEach((_u, k) => {
         if (esMingitorio(tramo, k)) return
+        // la que no se fabrica va sin medida: no hay nada que cortar
+        if (fuera(clavePilastra(tramo.id, k))) return
         const ancho = anchoPilDe(k)
         const centro = centroPilastra(tramo, cortes, k, ancho, cuarto)
         // AFUERA de la planta, por debajo del frente. Adentro caía justo donde
@@ -776,6 +796,7 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
        */
       const cotaDeDivisor = (i: number, u1: number) => {
         if (i >= nCab - 1 || cuarto?.indice === i) return
+        if (fuera(claveDivisor(tramo.id, i))) return
         const profDiv = profundidadDeDivisor(tramo, i, prof, mamparaEn(tramo, area.config, i)?.anchoCm)
         if (esMingitorio(tramo, i + 1)) {
           cotaEnV(doc, e, m, 0, profDiv, u1 + 9, u1, String(profDiv), {
@@ -814,11 +835,14 @@ function murosYPiezas(doc: jsPDF, area: Area, e: Escala, marcos: Marco[]) {
         const libre = esEspacioLibre(cab)
         if (cab.puerta.tipo === 'ninguna' && !libre) return
         const medida = libre ? Math.round((u1 - der - (u0 + izq)) * 10) / 10 : cab.puerta.anchoCm
-        cotaEntre(doc, e, m, u0 + izq, u1 - der, prof - 20, prof - 12, String(medida), {
-          size: 6,
-          rot,
-          vTexto: prof - 22,
-        })
+        // la puerta que no se fabrica va sin medida, como la pieza
+        if (!fuera(clavePuerta(tramo.id, i))) {
+          cotaEntre(doc, e, m, u0 + izq, u1 - der, prof - 20, prof - 12, String(medida), {
+            size: 6,
+            rot,
+            vTexto: prof - 22,
+          })
+        }
 
         // El divisor de la derecha, acotado a lo hondo. El mingitorio entre dos
         // orinales lleva su fondo —el que eligió el cliente, 45 o 60— con cota de
@@ -946,6 +970,8 @@ function alzadoPmr(
 function alzado(doc: jsPDF, area: Area, e: Escala, tramo: Tramo, pisoY: number) {
   const n = tramo.cabinas.length
   if (n === 0) return
+  /** esa posición no se fabrica: va en gris claro y sin cota */
+  const fuera = (clave: string) => noSeFabrica(area.sinFabricar, clave)
   const alturas = alturasDeConfig(area.config)
   const hPilastra = alturas.pilastra
   const hPuerta = alturas.puerta
@@ -982,13 +1008,17 @@ function alzado(doc: jsPDF, area: Area, e: Escala, tramo: Tramo, pisoY: number) 
 
   // pilastras: del piso hasta arriba, con el ancho de su pieza
   const cortes = [0, ...acum.slice(1), largo]
-  doc.setFillColor(120, 120, 120)
   doc.setDrawColor(70)
   doc.setLineWidth(0.25)
   cortes.forEach((_u: number, k: number) => {
     if (esMingitorio(tramo, k)) return
     const ancho = anchoPil(k)
     const centro = centroPilastra(tramo, cortes, k, ancho, cuarto)
+    // la que ya está puesta se dibuja clarita también de frente
+    const sinHacer = fuera(clavePilastra(tramo.id, k))
+    if (sinHacer) doc.setFillColor(APAGADO, APAGADO, APAGADO)
+    else doc.setFillColor(120, 120, 120)
+    doc.setDrawColor(sinHacer ? APAGADO : 70)
     // cada pilastra con SU alto: la que toca una regadera sube con ella
     const hPil = altoPilEntre(tramo, k, area.config)
     // el zoclo o las patas al pie, los 10 cm que acota la ficha
@@ -1018,8 +1048,10 @@ function alzado(doc: jsPDF, area: Area, e: Escala, tramo: Tramo, pisoY: number) 
     const { izq, der } = ladosDeCabina(lugaresDe(tramo.cabinas), anchoPil, i, arrancaElCuartoPmr(tramo, area.config))
     if (cab.tipo === 'orinal') return
     if (cab.puerta.tipo === 'ninguna') return
+    const sinHacer = fuera(clavePuerta(tramo.id, i))
     doc.setFillColor(248, 249, 251)
-    doc.setDrawColor(MARCA[0], MARCA[1], MARCA[2])
+    if (sinHacer) doc.setDrawColor(APAGADO, APAGADO, APAGADO)
+    else doc.setDrawColor(MARCA[0], MARCA[1], MARCA[2])
     doc.setLineWidth(0.35)
     const x = aX(u0 + izq)
     const w = (u1 - der - (u0 + izq)) * e.k
@@ -1032,7 +1064,8 @@ function alzado(doc: jsPDF, area: Area, e: Escala, tramo: Tramo, pisoY: number) 
     doc.rect(x, aY(huecoPt + hPt), w, hPt * e.k, 'FD')
     // la manija, del lado que abre
     const lado = cab.puerta.mano === 'der' ? x + 3 : x + w - 3
-    doc.setFillColor(MARCA[0], MARCA[1], MARCA[2])
+    if (sinHacer) doc.setFillColor(APAGADO, APAGADO, APAGADO)
+    else doc.setFillColor(MARCA[0], MARCA[1], MARCA[2])
     doc.circle(lado, aY(huecoPt + hPt / 2), 0.7, 'F')
   })
 
@@ -1101,6 +1134,7 @@ function alzado(doc: jsPDF, area: Area, e: Escala, tramo: Tramo, pisoY: number) 
   const yTotal = yPiezas - 7
   cortes.forEach((_u: number, k: number) => {
     if (esMingitorio(tramo, k)) return
+    if (fuera(clavePilastra(tramo.id, k))) return
     const ancho = anchoPil(k)
     const centro = centroPilastra(tramo, cortes, k, ancho, cuarto)
     cotaAncho(doc, aX(centro - ancho / 2), aX(centro + ancho / 2), yPiezas, `${ancho}`)
@@ -1112,6 +1146,8 @@ function alzado(doc: jsPDF, area: Area, e: Escala, tramo: Tramo, pisoY: number) 
     const { izq, der } = ladosDeCabina(lugaresDe(tramo.cabinas), anchoPil, i, arrancaElCuartoPmr(tramo, area.config))
     const medida = cab.tipo === 'orinal' ? anchoDeOrinal(tramo, i, area.config.anchoPilastraCm) : cab.puerta.anchoCm
     if (cab.tipo !== 'orinal' && cab.puerta.tipo === 'ninguna') return
+    // la puerta que no se fabrica va sin medida, igual que en la planta
+    if (cab.tipo !== 'orinal' && fuera(clavePuerta(tramo.id, i))) return
     cotaAncho(doc, aX(u0 + izq), aX(u1 - der), yPiezas, `${medida}`)
   })
   cotaAncho(doc, aX(0), aX(largo), yTotal, `${tramo.claroCm && tramo.claroCm > 0 ? tramo.claroCm : largo} cm`, true)
@@ -1293,6 +1329,17 @@ function notasDeObra(doc: jsPDF, area: Area, x: number, y: number, w: number) {
     }
     const ajuste = t.ajusteCm ?? 0
     if (ajuste > 0) notas.push(`${notaDeAjuste(t, ajuste)}${deQuien(t)}.`)
+  }
+  // Lo que se dibujó en gris claro no se fabrica: ya está puesto en la obra y
+  // solo se reutiliza. Va dicho en las notas porque ese gris, impreso en blanco
+  // y negro, se puede confundir con una pieza más.
+  const noFab = (area.sinFabricar ?? []).length
+  if (noFab > 0) {
+    notas.push(
+      noFab === 1
+        ? 'La pieza dibujada en gris claro YA ESTÁ PUESTA: no se fabrica ni se cotiza.'
+        : noFab + ' piezas dibujadas en gris claro YA ESTÁN PUESTAS: no se fabrican ni se cotizan.',
+    )
   }
   notas.push('Dejar 10 cm como mínimo entre la fijación de la pilastra y el final del muro.')
 

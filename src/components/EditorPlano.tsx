@@ -13,6 +13,7 @@ import {
 import { ALTO_ORINAL_CM, ALTO_REGADERA_CM, ALTO_WC_CM, ORINAL, REGADERA, WC } from '../assets/sanitarios'
 import { descargasDe, escalaDeTramo, hayCentros } from '../descargas'
 import { anchoDeSoporte, cabeLaPilastra, haySandwich, soporteDe, soportesDe } from '../modulacion'
+import { claveDivisor, claveFrente, clavePilastra, clavePuerta, claveSoporte, noSeFabrica } from '../sinFabricar'
 
 /**
  * La zona invisible para agarrar una pilastra, EN PÍXELES DE PANTALLA.
@@ -25,6 +26,10 @@ import { anchoDeSoporte, cabeLaPilastra, haySandwich, soporteDe, soportesDe } fr
  * 30 × 44 es lo que recomienda cualquier guía de interfaz para algo que se
  * arrastra con el dedo o con el mouse.
  */
+/** el gris de una pieza que no se fabrica, y el de su contorno */
+const APAGADO = '#c9d3dd'
+const APAGADO_LINEA = '#d8e0e8'
+
 const AGARRE_ANCHO_PX = 30
 const AGARRE_ALTO_PX = 44
 /**
@@ -111,6 +116,13 @@ interface Props {
   onLateralMr: (cual: 'lateral' | 'cierre', anchoCm: number | null) => void
   /** cambiar con qué se refuerza una pilastra de punta grande */
   onSoporte: (tramoId: string, frontera: number, tipo: Soporte) => void
+  /**
+   * Las piezas que NO se fabrican: ya están puestas en la obra. Se dibujan
+   * más claras y sin su medida. Las claves las arma `src/sinFabricar.ts`.
+   */
+  sinFabricar: string[]
+  /** marcar o desmarcar una pieza como «no se fabrica» */
+  onSinFabricar: (clave: string) => void
 
 }
 
@@ -143,6 +155,8 @@ export default function EditorPlano({
   onPilastraPmr,
   onLateralMr,
   onSoporte,
+  sinFabricar,
+  onSinFabricar,
   onOrinal,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -162,6 +176,13 @@ export default function EditorPlano({
    */
   const [sobre, setSobre] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuEstado>(null)
+
+  /**
+   * Esa posición no se fabrica. La pieza se dibuja en gris claro y se queda
+   * sin cota: es la manera en que Modumex marca en el plano lo que ya está
+   * puesto y solo se reutiliza (Dayanna, 10-dic-2026).
+   */
+  const apagada = (clave: string) => noSeFabrica(sinFabricar, clave)
   const [arrastrando, setArrastrando] = useState<string | null>(null)
   // lo que se está escribiendo en una cota: se aplica al salir del campo o con
   // Enter, no en cada tecla, para no remodular a media medida
@@ -815,6 +836,7 @@ export default function EditorPlano({
                     {/* puerta: hoja abierta a 45° más el arco de barrido */}
                     {cab.puerta.tipo !== 'ninguna' && cuarto?.indice !== i && (() => {
                       const cerrada = pt(m, pivU + dir * hoja, prof)
+                      const sinHacer = apagada(clavePuerta(tramo.id, i))
                       return (
                         <g
                           style={{ cursor: 'context-menu' }}
@@ -829,17 +851,17 @@ export default function EditorPlano({
                             // eje vertical está espejado y con la bandera fija el arco salía al revés
                             d={`M ${cerrada.x} ${cerrada.y} A ${hoja} ${hoja} 0 0 ${config.muroAbajo === true ? 0 : 1} ${extremo.x} ${extremo.y}`}
                             fill="none"
-                            stroke="#8fa3c4"
+                            stroke={sinHacer ? APAGADO_LINEA : '#8fa3c4'}
                             strokeWidth={1.4}
                             strokeDasharray="7 5"
                           />
                           <line
                             x1={pivote.x} y1={pivote.y} x2={extremo.x} y2={extremo.y}
-                            stroke="#2a4c8f"
+                            stroke={sinHacer ? APAGADO : '#2a4c8f'}
                             strokeWidth={2.6}
                             strokeLinecap="round"
                           />
-                          <circle cx={pivote.x} cy={pivote.y} r={2.6} fill="#2a4c8f" />
+                          <circle cx={pivote.x} cy={pivote.y} r={2.6} fill={sinHacer ? APAGADO : '#2a4c8f'} />
                         </g>
                       )
                     })()}
@@ -855,13 +877,14 @@ export default function EditorPlano({
                       const b = pt(m, u1 + grueso / 2, profDiv)
                       const clavePanel = `${tramo.id}:${i}`
                       const activo = arrastrando === clavePanel || sobre === clavePanel
+                      const sinHacer = apagada(claveDivisor(tramo.id, i))
                       return (
                         <g>
                           {cuarto?.indice !== i && (
                             <rect
                               x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)}
                               width={Math.max(Math.abs(b.x - a.x), MIN_PIEZA_PX)} height={Math.max(Math.abs(b.y - a.y), MIN_PIEZA_PX)}
-                              fill={activo ? '#2e6fd9' : '#22303f'}
+                              fill={activo ? '#2e6fd9' : sinHacer ? APAGADO : '#22303f'}
                             />
                           )}
                           {/* La zona de agarre, más ancha que la pieza. Se pide en
@@ -916,7 +939,7 @@ export default function EditorPlano({
                             )
                           })()}
                           {/* cota del panel: va en vertical, a lo largo de la pieza */}
-                          {verCotas && cuarto?.indice !== i && (() => {
+                          {verCotas && !sinHacer && cuarto?.indice !== i && (() => {
                             const c = pt(m, u1, profDiv * 0.5)
                             return (
                               <text
@@ -937,17 +960,18 @@ export default function EditorPlano({
                       const a = pt(m, -grueso / 2, 0)
                       const b = pt(m, grueso / 2, profIni)
                       const c = pt(m, 0, profIni * 0.5)
+                      const sinHacer = apagada(claveDivisor(tramo.id, -1))
                       return (
                         <g pointerEvents="none">
                           <rect
                             x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)}
                             width={Math.max(Math.abs(b.x - a.x), MIN_PIEZA_PX)} height={Math.max(Math.abs(b.y - a.y), MIN_PIEZA_PX)}
-                            fill="#22303f"
+                            fill={sinHacer ? APAGADO : '#22303f'}
                           />
                           {/* El panel que cierra el arranque también lleva su fondo.
                               Se dibujaba mudo: la cota la tenían solo los divisores
                               internos, y este puede medir distinto que ellos. */}
-                          {verCotas && (
+                          {verCotas && !sinHacer && (
                             <text
                               x={c.x} y={c.y} textAnchor="middle" fontSize={14} fill="#7f8fa3"
                               transform={`rotate(${horizontal ? -90 : 0} ${c.x} ${c.y})`}
@@ -964,12 +988,13 @@ export default function EditorPlano({
                       const a = pt(m, largo - grueso / 2, 0)
                       const b = pt(m, largo + grueso / 2, profCierre)
                       const cierraMingitorio = cierraConMingitorio(tramo)
+                      const sinHacer = apagada(claveDivisor(tramo.id, i))
                       return (
                         <g>
                           <rect
                             x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)}
                             width={Math.max(Math.abs(b.x - a.x), MIN_PIEZA_PX)} height={Math.max(Math.abs(b.y - a.y), MIN_PIEZA_PX)}
-                            fill="#22303f" pointerEvents="none"
+                            fill={sinHacer ? APAGADO : '#22303f'} pointerEvents="none"
                           />
                           {cierraMingitorio && (
                             <rect
@@ -988,7 +1013,7 @@ export default function EditorPlano({
                               mingitorio o panel. Se dibujaba muda: la cota la tenían
                               solo los divisores internos, y esta puede medir distinto
                               que ellos. */}
-                          {verCotas && (() => {
+                          {verCotas && !sinHacer && (() => {
                             const c = pt(m, largo, profCierre * 0.5)
                             return (
                               <text
@@ -1095,12 +1120,14 @@ export default function EditorPlano({
                       const g0 = pt(m, centro - agarre / 2, prof - altoAgarre / 2)
                       const g1 = pt(m, centro + agarre / 2, prof + altoAgarre / 2)
                       const cursor = horizontal ? 'ew-resize' : 'ns-resize'
+                      const sinHacer = apagada(clavePilastra(tramo.id, k))
                       return (
                         <g key={k}>
                           <rect
                             x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)}
                             width={Math.max(Math.abs(b.x - a.x), MIN_PIEZA_PX)} height={Math.max(Math.abs(b.y - a.y), MIN_PIEZA_PX)}
-                            fill={activa ? '#2e6fd9' : '#3c4e63'} stroke="#5f7590" strokeWidth={0.5}
+                            fill={activa ? '#2e6fd9' : sinHacer ? APAGADO : '#3c4e63'}
+                            stroke={sinHacer ? APAGADO_LINEA : '#5f7590'} strokeWidth={0.5}
                             pointerEvents="none"
                           />
                           {/* la medida que se está eligiendo, a la vista mientras
@@ -1136,7 +1163,7 @@ export default function EditorPlano({
                           >
                             <title>{`Pilastra ${ancho} cm — arrastrala, o tocala para elegir la medida`}</title>
                           </rect>
-                          {verCotas && (
+                          {verCotas && !sinHacer && (
                             <text
                               x={(a.x + b.x) / 2}
                               y={(a.y + b.y) / 2 + (horizontal ? 26 : 0)}
@@ -1691,6 +1718,14 @@ export default function EditorPlano({
             <Item disabled={t.cabinas.length <= 1} onClick={() => { quitarCabina(menu.tramoId, menu.indice); cerrar() }}>
               Quitar esta cabina
             </Item>
+            {cab.puerta.tipo === 'puerta' && cab.tipo !== 'orinal' && (
+              <>
+              <Raya />
+              <Item activo={apagada(clavePuerta(menu.tramoId, menu.indice))} onClick={() => { onSinFabricar(clavePuerta(menu.tramoId, menu.indice)); cerrar() }}>
+                La puerta ya está puesta (no se fabrica)
+              </Item>
+              </>
+            )}
           </Menu>
         )
       })()}
@@ -1760,6 +1795,10 @@ export default function EditorPlano({
             >
               Reforzado para barra de apoyo
             </Item>
+            <Raya />
+            <Item activo={apagada(claveDivisor(menu.tramoId, menu.indice))} onClick={() => { onSinFabricar(claveDivisor(menu.tramoId, menu.indice)); cerrar() }}>
+              El panel ya está puesta (no se fabrica)
+            </Item>
           </Menu>
         )
       })()}
@@ -1802,6 +1841,10 @@ export default function EditorPlano({
             <div className="nota-menu">
               {opciones.find((o) => o.id === actual)?.nota}
             </div>
+            <Raya />
+            <Item activo={apagada(claveSoporte(menu.tramoId, k))} onClick={() => { onSinFabricar(claveSoporte(menu.tramoId, k)); cerrar() }}>
+              La pieza del refuerzo ya está puesta (no se fabrica)
+            </Item>
           </Menu>
         )
       })()}
@@ -1812,6 +1855,8 @@ export default function EditorPlano({
         // la cabina accesible vive en el tramo principal, pero se busca por su
         // frente para no depender de cuál sea
         const cuarto = tramos.map((t) => cuartoPmr(t, config)).find((c) => c?.entrada === 'frente')
+        /** de qué tira es ese frente, para poder marcar la pieza como «no se fabrica» */
+        const tramoDelFrente = tramos.find((t) => cuartoPmr(t, config)?.entrada === 'frente')?.id ?? null
         const pieza = cuarto?.frente.find((p) => p.tipo === (menu.cual === 'lateral' ? 'pilastra' : 'cierre'))
         const actual = pieza ? Math.round((pieza.hastaCm - pieza.desdeCm) * 10) / 10 : (pedida ?? 0)
         /**
@@ -1939,6 +1984,14 @@ export default function EditorPlano({
                 </button>
               </div>
             )}
+            {tramoDelFrente != null && (
+              <>
+              <Raya />
+              <Item activo={apagada(claveFrente(tramoDelFrente, menu.cual))} onClick={() => { onSinFabricar(claveFrente(tramoDelFrente, menu.cual)); cerrar() }}>
+                Esta pieza ya está puesta (no se fabrica)
+              </Item>
+              </>
+            )}
             <div className="nota-menu">
               La diferencia se la lleva la pieza del FRENTE, y si falta poco la cabina se ensancha
               hasta 5 cm a costa del resto de la tira. Las medidas apagadas no salen así: el rincón
@@ -2007,6 +2060,10 @@ export default function EditorPlano({
             <div className="nota-menu">
               La diferencia la absorbe la pilastra de al lado; el resto de la tira no se mueve.
             </div>
+            <Raya />
+            <Item activo={apagada(clavePilastra(menu.tramoId, k))} onClick={() => { onSinFabricar(clavePilastra(menu.tramoId, k)); cerrar() }}>
+              La pilastra ya está puesta (no se fabrica)
+            </Item>
           </Menu>
         )
       })()}
