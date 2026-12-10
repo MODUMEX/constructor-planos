@@ -4,7 +4,7 @@ import PreviewTipologia from './components/PreviewTipologia'
 import EditorPlano, { formatear } from './components/EditorPlano'
 import { generarCSV, nombreArchivoCSV } from './exportar/csv'
 import { generarSyclick, nombreArchivoSyclick } from './exportar/syclick'
-import { medidasQueNoExisten } from './exportar/piezas'
+import { bomDeArea, medidasQueNoExisten } from './exportar/piezas'
 import { alternar } from './sinFabricar'
 import { generarPDF, nombreArchivoPDF } from './exportar/pdf'
 import { renderDePortada } from './exportar/renderPortada'
@@ -37,7 +37,7 @@ import { contarSolicitudes } from './solicitudes'
 import { coloresMxAgrupados, eligeColorMx, slugRenderMx } from './coloresMx'
 import { fotoDe, fotosHerraje, faltanFotosHerraje, SIN_FOTO_PROPIA, terminacionesDe, urlDeFoto } from './renders'
 import {
-  anchoAccesibleDe, anchosConPilastras, anchoTotal, bom, centralesAngostas, claroDeOrinales, compensarPilastra, crearTramos, crecerPorRincon, esEspacioLibre,
+  anchoAccesibleDe, anchosConPilastras, anchoTotal, centralesAngostas, claroDeOrinales, compensarPilastra, crearTramos, crecerPorRincon, esEspacioLibre,
   frenteAccesible, invertirTramo, modularConCatalogo, nuevoId, pedidoDeModulacion,
   PANEL_MIN_ADENTRO_CM, piezasQuePidenCostilla, type PlanDeAncho, profundidadAccesible, reajustarConPuertas, recesoDe, remodularTira,
 } from './modulacion'
@@ -1761,7 +1761,7 @@ export default function App() {
     () =>
       proyecto.areas.map((a) => ({
         nombre: a.nombre,
-        renglones: bom(a.tramos, a.config, {
+        renglones: bomDeArea(a, {
           moneda, tipoCambio: TC, tarifas: tarifas?.tabla, pais: proyecto.paisFabricacion,
           modulos: modulosDelProyecto,
         }),
@@ -1982,7 +1982,7 @@ export default function App() {
     // los extras incluidos: desde que los extras también van a Odoo, los dos
     // lados tienen que contarlos o ninguno.
     const dePantalla = [
-      ...suyo.areas.flatMap((a) => bom(a.tramos, a.config, precios)),
+      ...suyo.areas.flatMap((a) => bomDeArea(a, precios)),
       ...renglonesDeExtras(suyo.extras ?? [], opcionesDeExtras(suyo, precios)),
     ]
     const cuadra = cuadran(lineas, dePantalla)

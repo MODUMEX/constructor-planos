@@ -1,6 +1,6 @@
-import type { Area, Cabina, Config, Pais, Tramo } from '../types'
+import type { Area, Cabina, Config, Pais, RenglonBOM, Tramo } from '../types'
 import { alturasDeConfig, altoEntre, alturasDeCabina, anchosPanel, anchosPilastra, anchosPuerta, esSoloOrinales, esVariacionPanel, familiaDelFrente, llevaAccesibleSiempre, mamparaDe, mgMedidas, nombreModelo, tipologia } from '../catalog'
-import { arrancaConMingitorio, soportesDe } from '../modulacion'
+import { arrancaConMingitorio, bom, soportesDe } from '../modulacion'
 import { cierraConMingitorio, fronteraDeOrinal } from '../modulacion'
 import { cuartoPmr } from '../geometria'
 import { terminacionDe } from '../renders'
@@ -541,6 +541,73 @@ export interface RenglonAgrupado {
   regadera?: boolean
 }
 
+/** el orden en que se leen las piezas: puerta, panel, pilastra y mingitorio */
+const ORDEN_FAMILIA: Record<Familia, number> = { PT: 0, PN: 1, PL: 2, MG: 3 }
+
+/** lo mismo, pero para el `tipo` con el que la cotización nombra cada renglón */
+const ORDEN_TIPO: Record<string, number> = { Puerta: 0, Panel: 1, Pilastra: 2, Mingitorio: 3 }
+
+/**
+ * Pone los renglones en el orden en que se leen: puerta, panel, pilastra y
+ * mingitorio.
+ *
+ * Es el orden que pidió Dayanna el 10-dic-2026: *"el acomodo de las piezas
+ * para la cotización puede ser puerta, panel, pilastra y mingitorio, esto en
+ * cada área y en el cuadro de cantidades de piezas"*. Lo que no es ninguna de
+ * las cuatro —un herraje, un grabado— se va al final, en el orden en que vino.
+ */
+export function enOrdenDeLectura(renglones: RenglonBOM[]): RenglonBOM[] {
+  const peso = (t: string) => ORDEN_TIPO[t] ?? Object.keys(ORDEN_TIPO).length
+  return renglones
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => peso(a.r.tipo) - peso(b.r.tipo) || a.i - b.i)
+    .map((x) => x.r)
+}
+
+/** familia y medida: la llave con la que el despiece y la cotización se comparan */
+const claveDeMedida = (familia: Familia, anchoCm: number, altoCm: number) =>
+  `${familia}${anchoCm}x${altoCm}`
+
+/**
+ * La cotización de un área, ya sin las piezas que ya están puestas en la obra.
+ *
+ * `bom` cuenta la tira —cabina por cabina, frontera por frontera— y no sabe
+ * nada de las piezas marcadas: esas viven en el despiece. Por eso el descuento
+ * se hace acá, restando: se saca el despiece con todo y el despiece de verdad,
+ * y cada pieza que falta le baja uno a su renglón. Así la cotización cuenta lo
+ * mismo que el CSV del CIP, Syclick y Odoo, que es justo lo que la app revisa
+ * antes de mandar el pedido.
+ */
+export function bomDeArea(area: Area, precios: Parameters<typeof bom>[2]): RenglonBOM[] {
+  const renglones = enOrdenDeLectura(bom(area.tramos, area.config, precios))
+  if ((area.sinFabricar ?? []).length === 0) return renglones
+
+  const contar = (piezas: Pieza[]) => {
+    const m = new Map<string, number>()
+    for (const p of piezas) {
+      const k = claveDeMedida(p.familia, p.anchoCm, p.altoCm)
+      m.set(k, (m.get(k) ?? 0) + 1)
+    }
+    return m
+  }
+  const conTodo = contar(piezasDeArea({ ...area, sinFabricar: [] }))
+  const quedan = contar(piezasDeArea(area))
+
+  const salida = renglones.map((r) => ({ ...r }))
+  for (const [clave, cuantas] of conTodo) {
+    let sobran = cuantas - (quedan.get(clave) ?? 0)
+    if (sobran <= 0) continue
+    for (const r of salida) {
+      if (sobran <= 0) break
+      if (r.clave !== clave || r.cantidad <= 0) continue
+      const baja = Math.min(r.cantidad, sobran)
+      r.cantidad -= baja
+      sobran -= baja
+    }
+  }
+  return salida.filter((r) => r.cantidad > 0)
+}
+
 /** junta piezas iguales, igual que hace la OC del Constructor actual */
 export function agrupar(piezas: Pieza[], config: Config): RenglonAgrupado[] {
   const mapa = new Map<string, RenglonAgrupado>()
@@ -565,4 +632,23 @@ export function agrupar(piezas: Pieza[], config: Config): RenglonAgrupado[] {
       })
   }
   return [...mapa.values()]
+}
+
+/**
+ * Los renglones del cuadro de piezas del plano, en el orden en que se leen:
+ * puerta, panel, pilastra y mingitorio, y dentro de cada familia de la medida
+ * más angosta a la más ancha.
+ *
+ * Antes se ordenaban por el SubTipo, que es texto —MG, PL, PN, PT—, así que el
+ * cuadro arrancaba por los mingitorios y terminaba por las puertas: justo al
+ * revés de como se lee la cotización.
+ */
+export function enOrdenDeCuadro(renglones: RenglonAgrupado[]): RenglonAgrupado[] {
+  return [...renglones].sort(
+    (a, b) =>
+      ORDEN_FAMILIA[a.familia] - ORDEN_FAMILIA[b.familia] ||
+      a.anchoCm - b.anchoCm ||
+      a.altoCm - b.altoCm ||
+      a.subTipo.localeCompare(b.subTipo),
+  )
 }

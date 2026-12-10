@@ -13,7 +13,7 @@ import { altoPilEntre, anchoDeSoporte, anchoTotal, arrancaElCuartoPmr, esEspacio
 import { AJUSTE_POR_MURO_CM } from '../modulador'
 import { COSTILLA_TOLERANCIA_CM } from '../catalog'
 import type { CuartoPmr } from '../geometria'
-import { agrupar, modeloParaCsv, nombreLinea, nombreSistema, piezasDeArea } from './piezas'
+import { agrupar, enOrdenDeCuadro, modeloParaCsv, nombreLinea, nombreSistema, piezasDeArea } from './piezas'
 import { claveDivisor, clavePilastra, clavePuerta, claveSoporte, noSeFabrica } from '../sinFabricar'
 import { ALTO_ORINAL_CM, ALTO_REGADERA_CM, ALTO_WC_CM, ORINAL, REGADERA, WC } from '../assets/sanitarios'
 import { marcaDeAgua, ponerLogo, portada } from './portada'
@@ -1230,7 +1230,7 @@ function cotaAlto(doc: jsPDF, e: Escala, x: number, pisoY: number, hasta: number
 
 
 function cuadroDePiezas(doc: jsPDF, area: Area, x: number, y: number, w: number) {
-  const renglones = agrupar(piezasDeArea(area), area.config).sort((a, b) => a.subTipo.localeCompare(b.subTipo))
+  const renglones = enOrdenDeCuadro(agrupar(piezasDeArea(area), area.config))
   texto(doc, 'CUADRO DE PIEZAS', x, y, { size: 7, bold: true })
   let fila = y + 5
   doc.setDrawColor(180)

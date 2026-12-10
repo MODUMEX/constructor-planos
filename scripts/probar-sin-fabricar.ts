@@ -10,7 +10,7 @@
  *   npm run probar-sin-fabricar
  */
 import { crearTramos } from '../src/modulacion'
-import { piezasDeArea } from '../src/exportar/piezas'
+import { agrupar, bomDeArea, enOrdenDeCuadro, piezasDeArea } from '../src/exportar/piezas'
 import { claveDivisor, clavePilastra, clavePuerta, claveSoporte } from '../src/sinFabricar'
 import type { Area, Config, Pieza } from '../src/types'
 
@@ -105,6 +105,46 @@ console.log('— con orinales: la mampara y la costilla también se pueden quita
     const sin = piezasDeArea({ ...area, sinFabricar: [claveSoporte(t.id, conSoporte)] })
     ok(sin.length === todas.length - 1, 'la pieza del refuerzo también sale')
   }
+}
+
+console.log('')
+console.log('— la cotización cuenta lo mismo que el despiece')
+{
+  const area = areaDe('RECTA_ENTRE_MUROS')
+  const t = area.tramos[0]
+  const precios = { moneda: 'USD' as const, tipoCambio: 1 }
+  const piezasDe = (rs: { cantidad: number }[]) => rs.reduce((s, r) => s + r.cantidad, 0)
+
+  const completa = bomDeArea(area, precios)
+  ok(piezasDe(completa) === piezasDeArea(area).length,
+    `sin marcar nada: ${piezasDe(completa)} piezas en la cotización y en el despiece`)
+
+  const marcada = { ...area, sinFabricar: [clavePuerta(t.id, 1), clavePilastra(t.id, 1)] }
+  const cotiza = bomDeArea(marcada, precios)
+  ok(piezasDe(cotiza) === piezasDe(completa) - 2,
+    `marcando dos piezas la cotización baja a ${piezasDe(cotiza)} de ${piezasDe(completa)}`)
+  ok(piezasDe(cotiza) === piezasDeArea(marcada).length,
+    'la cotización y el despiece siguen cuadrando, que es lo que la app revisa antes de mandar a Odoo')
+
+  const plata = (rs: { cantidad: number; precioUnit: number }[]) =>
+    rs.reduce((s, r) => s + r.cantidad * r.precioUnit, 0)
+  ok(plata(cotiza) < plata(completa), 'y el total baja: la pieza marcada no se cobra')
+}
+
+console.log('')
+console.log('— el acomodo es puerta, panel, pilastra y mingitorio')
+{
+  const area = areaDe('RECTA_ENTRE_MUROS', { cantidad: 3, orinales: 2, anchoOrinalCm: 90, claroCm: 520 })
+  const ORDEN = ['Puerta', 'Panel', 'Pilastra', 'Mingitorio']
+  const tipos = bomDeArea(area, { moneda: 'USD', tipoCambio: 1 }).map((r) => r.tipo)
+  const puestos = tipos.map((t) => ORDEN.indexOf(t))
+  ok(puestos.every((p, i) => i === 0 || p >= puestos[i - 1]),
+    `la cotización del área sale ${[...new Set(tipos)].join(' · ')}`)
+
+  const familias = enOrdenDeCuadro(agrupar(piezasDeArea(area), area.config)).map((r) => r.familia)
+  const pesos = familias.map((f) => ['PT', 'PN', 'PL', 'MG'].indexOf(f))
+  ok(pesos.every((p, i) => i === 0 || p >= pesos[i - 1]),
+    `el cuadro del plano sale ${[...new Set(familias)].join(' · ')}`)
 }
 
 console.log(mal === 0 ? '\nTodo cuadra.' : `\n${mal} caso(s) mal.`)
