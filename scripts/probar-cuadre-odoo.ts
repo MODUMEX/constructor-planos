@@ -10,7 +10,7 @@
  *
  *   npm run probar-cuadre-odoo
  */
-import { crearTramos, bom } from '../src/modulacion'
+import { crearTramos, bom, invertirTramo } from '../src/modulacion'
 import { agrupar, piezasDeArea } from '../src/exportar/piezas'
 import { precioPieza } from '../src/tarifas'
 import { tierDeColor } from '../src/catalog'
@@ -148,6 +148,68 @@ console.log('\n— barrido: todas las tipologías × claros × cabinas × modelo
   }
   console.log(`  ${casos - malos} de ${casos} configuraciones cuadran`)
   if (malos) mal += 1
+}
+
+console.log('\n— áreas INVERTIDAS con campo de orinales')
+{
+  /**
+   * Al invertir, el campo de orinales queda al PRINCIPIO de la tira y sus
+   * fronteras —que no llevan pilastra, sino el grueso de la mampara— pasan a
+   * ser las primeras de `tramo.pilastras`. La cotización leía las primeras
+   * tantas posiciones en vez de mirar frontera por frontera, así que cobraba
+   * una «Pilastra 1.27 cm» y perdía las de verdad.
+   */
+  const GRUESO_MG = 1.27
+  let casos = 0
+  for (const tip of ['RECTA_ENTRE_MUROS', 'RECTA_MURO_IZQ', 'RECTA_MURO_DER', 'ISLA'] as TipologiaId[]) {
+    for (const cant of [1, 2, 3, 4]) {
+      for (const orinales of [1, 2, 3]) {
+        for (const claro of [350, 420, 500, 560, 620]) {
+          const config = { ...cfg(claro, cant, tip), orinales, anchoOrinalCm: 90 } as Config
+          let tramos
+          try {
+            tramos = crearTramos(tip, claro, cant, config, 'CR')
+          } catch {
+            continue
+          }
+          const volteados = tramos.map((t) => ({ ...invertirTramo(t), espejo: !t.espejo }))
+          for (const [comoEsta, lado] of [[tramos, 'normal'], [volteados, 'invertida']] as const) {
+            casos++
+            const precios = { moneda: 'CRC' as Moneda, tipoCambio: 512 }
+            const renglones = bom(comoEsta, config, precios)
+            const anchos = renglones
+              .filter((r) => r.tipo === 'Pilastra')
+              .map((r) => Number(/(\d+(?:\.\d+)?)/.exec(r.descripcion)?.[1] ?? 0))
+            const grueso = anchos.filter((a) => Math.abs(a - GRUESO_MG) < 0.01)
+            if (grueso.length) {
+              mal++
+              console.log(`  ✕ ${tip} ${lado} claro ${claro} ×${cant} +${orinales} orinales: cobra una pilastra de ${GRUESO_MG}`)
+              continue
+            }
+            const op = {
+              modeloCodigo: config.modelo,
+              tier: tierDeColor(config.color, undefined, config.linea, config.acabado),
+              moneda: precios.moneda, tipoCambio: precios.tipoCambio, tarifas: undefined,
+            }
+            const pantalla = renglones.reduce((s, r) => s + r.cantidad * r.precioUnit, 0)
+            const pz = agrupar(piezasDeArea({ nombre: 'A', tramos: comoEsta, config } as never), config)
+            const piezas = pz.reduce(
+              (s, r) => s + r.cantidad * precioPieza({ familia: r.familia, anchoCm: r.anchoCm, altoCm: r.altoCm }, op),
+              0,
+            )
+            if (Math.abs(piezas - pantalla) > 1) {
+              mal++
+              console.log(
+                `  ✕ ${tip} ${lado} claro ${claro} ×${cant} +${orinales} orinales: ` +
+                `pantalla ${pantalla.toFixed(2)} piezas ${piezas.toFixed(2)}`,
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+  console.log(`  ${casos} configuraciones revisadas, de un lado y del otro`)
 }
 
 console.log(mal === 0 ? '\nLos dos caminos dan lo mismo.' : `\n${mal} caso(s) donde NO cuadran.`)

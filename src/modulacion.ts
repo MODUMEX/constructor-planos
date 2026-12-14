@@ -1700,7 +1700,11 @@ export function altosDePaneles(tramo: Tramo, config: Config): number[] {
     altoEntre(config, 'panel', tramo.cabinas[i]?.tipo, tramo.cabinas[j]?.tipo)
   const altos: number[] = []
   for (let i = 0; i < n - 1; i++) if (!entreOrinales(tramo, i)) altos.push(alto(i, i + 1))
-  if (!tramo.muroInicio) altos.push(alto(0, 0))
+  // Un orinal contra el extremo abierto no lleva panel de cierre, ni al final
+  // ni al PRINCIPIO: ese lado lo cierra su propia mampara. La punta de arranque
+  // no lo miraba, y al invertir un área —el campo de orinales queda adelante—
+  // la cotización cobraba un panel de más y ninguna mampara.
+  if (!tramo.muroInicio && tramo.cabinas[0]?.tipo !== 'orinal') altos.push(alto(0, 0))
   if (!tramo.muroFin && tramo.cabinas[n - 1]?.tipo !== 'orinal') altos.push(alto(n - 1, n - 1))
   return altos
 }
@@ -1710,8 +1714,9 @@ export function panelesDe(tramo: Tramo): number {
   if (n === 0) return 0
   let paneles = 0
   for (let i = 0; i < n - 1; i++) if (!entreOrinales(tramo, i)) paneles += 1
-  if (!tramo.muroInicio) paneles += 1
-  // un orinal contra el extremo abierto no lleva panel de cierre: da a la nada
+  // un orinal contra el extremo abierto no lleva panel de cierre: da a la nada,
+  // y da igual que esté al final de la tira o al principio
+  if (!tramo.muroInicio && tramo.cabinas[0]?.tipo !== 'orinal') paneles += 1
   if (!tramo.muroFin && tramo.cabinas[n - 1]?.tipo !== 'orinal') paneles += 1
   return paneles
 }
@@ -1906,7 +1911,7 @@ export function bom(
   const mamparasPorMedida = new Map<string, number>()
 
   for (const tramo of tramos) {
-    const n = pilastrasDe(tramo)
+    const nCabinas = tramo.cabinas.length
     /**
      * En "variación panel" la cabina accesible se entra por el frente, y ese
      * frente tiene sus propias piezas —lateral, frente y cierre—. La pilastra
@@ -1916,17 +1921,34 @@ export function bom(
     const iAcc = esVariacionPanel(config.tipologia)
       ? tramo.cabinas.findIndex((c) => c.tipo === 'accesible')
       : -1
-    const saltar = iAcc === 0 ? 0 : iAcc >= 0 && iAcc === tramo.cabinas.length - 1 ? n - 1 : -1
+    const saltar = iAcc === 0 ? 0 : iAcc >= 0 && iAcc === nCabinas - 1 ? nCabinas : -1
 
-    for (let i = 0; i < n; i++) {
-      if (i === saltar) continue
-      const ancho = tramo.pilastras?.[i] ?? config.anchoPilastraCm
+    /**
+     * Se recorren las FRONTERAS, no un contador de pilastras.
+     *
+     * `tramo.pilastras` está indexado por frontera: una posición por cada
+     * junta de la tira, de la 0 a la n. En las del campo de orinales no hay
+     * pilastra, y lo que la tira guarda ahí es el GRUESO de la mampara —1.27
+     * cm, el espesor de la hoja—, que no es ninguna pieza.
+     *
+     * Antes se contaba cuántas pilastras había y se leían las primeras tantas
+     * posiciones. Con el campo de orinales al final daba igual, pero al
+     * INVERTIR el área el campo queda al principio: se leían sus dos huecos
+     * —uno vacío y el del grueso— y se perdían las últimas pilastras de
+     * verdad. En la cotización salía una «Pilastra 1.27 × 210 cm» y faltaban
+     * las buenas; el despiece, que camina la tira cabina por cabina, las
+     * sacaba bien, así que los dos lados tampoco cuadraban.
+     */
+    for (let k = 0; k <= nCabinas; k++) {
+      if (k === saltar) continue
+      if (fronteraDeOrinal(tramo, k)) continue
+      const ancho = tramo.pilastras?.[k] ?? config.anchoPilastraCm
       // Una pieza de ancho cero no existe. El despiece ya la saltaba; acá no, y
       // en el cuarto PMR se colaba una "pilastra de 0 cm" que además se cobraba
       // al precio de la más angosta.
       if (ancho <= 0) continue
       const donde = familiaDelFrente(ancho, config.modelo) === 'PN' ? panelesDeFrentePorAncho : pilastrasPorAncho
-      meter(donde, ancho, altoPilEntre(tramo, i, config))
+      meter(donde, ancho, altoPilEntre(tramo, k, config))
     }
 
     /**
@@ -1979,21 +2001,37 @@ export function bom(
       meter(pilastrasPorAncho, delCuarto.pilastra, alturas.pilastra)
     }
     let nMg = 0
+    const sumarMampara = () => {
+      const mg = mamparaDe(config, nMg++)
+      const clave = `${mg.anchoCm}x${mg.altoCm}`
+      mamparasPorMedida.set(clave, (mamparasPorMedida.get(clave) ?? 0) + 1)
+    }
+    const arrancaMG = arrancaConMingitorio(tramo)
     tramo.cabinas.forEach((cab, i) => {
       if (cab.puerta.tipo === 'puerta' && cab.tipo !== 'orinal') {
         meter(puertas, cab.puerta.anchoCm, alturasDeCabina(config, cab.tipo).puerta)
       }
       if (cab.tipo !== 'orinal') return
-      // misma regla que el despiece: mampara entre dos orinales, y una más si la
-      // tira termina en orinal contra un extremo sin muro
+      // Misma regla que el despiece: mampara entre dos orinales, y una más si la
+      // tira termina —o arranca— en orinal contra un extremo sin muro.
+      //
+      // Lo que separa el campo de orinales de las cabinas de baño no es mampara
+      // sino PANEL, así que ese orinal no suma ninguna.
       const esUltima = i === tramo.cabinas.length - 1
+      const cierraElCampo =
+        tramo.cabinas[i + 1] != null && tramo.cabinas[i + 1].tipo !== 'orinal'
       const lleva =
-        tramo.cabinas[i + 1]?.tipo === 'orinal' || (esUltima && cierraConMingitorio(tramo))
-      if (!lleva) return
-      const mg = mamparaDe(config, nMg++)
-      const clave = `${mg.anchoCm}x${mg.altoCm}`
-      mamparasPorMedida.set(clave, (mamparasPorMedida.get(clave) ?? 0) + 1)
+        tramo.cabinas[i + 1]?.tipo === 'orinal' ||
+        (esUltima && cierraConMingitorio(tramo)) ||
+        (i === 0 && arrancaMG)
+      if (!lleva || cierraElCampo) return
+      sumarMampara()
     })
+    // La mampara que CIERRA el campo de orinales cuando el campo ARRANCA la
+    // tira —el área invertida—. El recorrido no la puede sacar: cada cabina
+    // cuenta el divisor que tiene a su derecha, y ésta va a la izquierda de la
+    // primera. El despiece la emitía y la cotización no.
+    if (arrancaMG) sumarMampara()
   }
 
   // Los orinales de los proyectos viejos no entraban en la tira: venían como un
