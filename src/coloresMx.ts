@@ -373,20 +373,15 @@ export function coloresMxAgrupados(
   const esLaminado = acabado === 'Laminado Compacto'
 
   const salida: ColorMxAgrupado[] = []
-  // El comodín va primero y solo en el laminado: en la esmaltada, el acero y la
-  // fórmica el acabado ES el color y no hay nada que dejar sin definir. No
-  // lleva código de materia prima, igual que un color de carta sin lámina
-  // cargada: con cuál se fabrica lo pregunta el CIP.
-  if (esLaminado) {
-    salida.push({
-      color: COLOR_DE_LINEA,
-      espesor: '',
-      espesorMm: espesorDeLinea(linea),
-      codigoBase: '',
-      nombre: COLOR_DE_LINEA,
-      tambien: [],
-    })
-  }
+  // En México NO va el comodín de color sin definir. Dayanna, 16-dic-2026: "A
+  // lo que se fabrica en México hay que quitarle la opción de color EN LÍNEA".
+  // Allá cada color cae en un grupo de precio distinto —Grupo 1, Grupo 2 o
+  // especial—, así que dejar el color sin elegir y cobrarlo con la tarifa de
+  // línea termina en una cotización que no es la que se va a facturar. El
+  // distribuidor elige un color de la carta desde el primer momento.
+  //
+  // En Costa Rica el comodín sigue estando (`SIN_DEFINIR`, en catalog.ts):
+  // ahí los colores de línea valen todos lo mismo y no hay nada que errarle.
   for (const nombre of ofrecidosMx(linea, acabado)) {
     const todas = esLaminado ? (porFamilia.get(nombre) ?? []) : []
     const delMismo = todas.filter((c) => conReservados || !c.reservado)

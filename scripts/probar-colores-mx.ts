@@ -52,10 +52,11 @@ console.log('\n2 · se ofrece la CARTA, no la materia prima')
   ]
   for (const [linea, carta] of [['LEEDER', leeder], ['SUPERIOR', superior]] as [Linea, string[]][]) {
     const nombres = coloresMxAgrupados(linea, true, 'Laminado Compacto').map((c) => c.nombre)
-    // el comodin de color sin definir va primero, antes de la carta
-    revisar(`${linea}: arranca con "${COLOR_DE_LINEA}"`, nombres[0] === COLOR_DE_LINEA, nombres[0])
+    // Mexico NO ofrece el comodin de color sin definir: alla cada color tiene
+    // su grupo de precio y hay que elegirlo desde el principio
+    revisar(`${linea}: sin "${COLOR_DE_LINEA}"`, !nombres.includes(COLOR_DE_LINEA), nombres[0])
     revisar(`${linea}: la carta completa y en ese orden`,
-      JSON.stringify(nombres.slice(1)) === JSON.stringify(carta), nombres.slice(1).join(" · "))
+      JSON.stringify(nombres) === JSON.stringify(carta), nombres.join(" · "))
   }
   // lo que la planta compra pero no está en la carta NO se ofrece: eso se pide
   // como color especial, escrito a mano
@@ -199,19 +200,24 @@ console.log('\n9 · cada color con SU foto')
   }
 }
 
-console.log('\n5 · el color sin definir')
+console.log('\n5 · el color sin definir (solo Costa Rica)')
 {
   revisar('cotiza con la tarifa de LINEA, no de especial',
     tierDeColor(COLOR_DE_LINEA, 'MX', 'LEEDER', 'Laminado Compacto') === 'linea',
     tierDeColor(COLOR_DE_LINEA, 'MX', 'LEEDER', 'Laminado Compacto'))
   revisar('y tambien escrito sin tilde ni mayusculas',
     tierDeColor('de linea', 'MX', 'SUPERIOR', 'Laminado Compacto') === 'linea')
-  revisar('no viaja codigo de materia prima',
-    coloresMxAgrupados('LEEDER', true, 'Laminado Compacto')[0].codigoBase === '')
-  for (const a of ['Esmaltada Antigrafiti', 'Fórmica'] as const) {
-    revisar(`no se ofrece en ${a}: ahi el acabado ES el color`,
-      !coloresMxAgrupados('SUPERIOR', true, a).some((c) => c.nombre === COLOR_DE_LINEA))
+  // Mexico ya no lo ofrece en NINGUN acabado: alla el color se elige desde el
+  // primer momento porque cada uno cae en un grupo de precio distinto
+  for (const a of ['Laminado Compacto', 'Esmaltada Antigrafiti', 'Fórmica'] as const) {
+    for (const linea of ['LEEDER', 'SUPERIOR'] as Linea[]) {
+      revisar(`Mexico no lo ofrece en ${linea} · ${a}`,
+        !coloresMxAgrupados(linea, true, a).some((c) => c.nombre === COLOR_DE_LINEA))
+    }
   }
+  revisar('y la lista de Mexico arranca con un color de verdad',
+    coloresMxAgrupados('LEEDER', true, 'Laminado Compacto')[0].nombre === 'Alumina',
+    coloresMxAgrupados('LEEDER', true, 'Laminado Compacto')[0].nombre)
 }
 console.log(fallos ? `\n${fallos} revisiones mal.\n` : '\nTodo cuadra.\n')
 process.exit(fallos ? 1 : 0)
